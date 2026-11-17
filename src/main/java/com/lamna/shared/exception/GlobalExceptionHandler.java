@@ -1,5 +1,6 @@
 package com.lamna.shared.exception;
 
+import com.lamna.chat.routing.ProveedorNoDisponibleException;
 import com.lamna.finance.exception.CuentaNoEncontradaException;
 import com.lamna.finance.exception.SaldoInsuficienteException;
 import com.lamna.finance.exception.TransaccionNoEncontradaException;
@@ -19,6 +20,25 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 @RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(ProveedorNoDisponibleException.class)
+    public ResponseEntity<ErrorResponseDTO> handleProveedorNoDisponible(
+            ProveedorNoDisponibleException ex,
+            HttpServletRequest request
+    ) {
+        HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
+
+        log.warn("Proveedor de IA no disponible para la tarea {} en {}", ex.getTarea(), request.getRequestURI());
+
+        ErrorResponseDTO body = ErrorResponseDTO.builder()
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message(ex.getMessage())
+                .path(request.getRequestURI())
+                .build();
+
+        return ResponseEntity.status(status).body(body);
+    }
 
     @ExceptionHandler(LamnaException.class)
     public ResponseEntity<ErrorResponseDTO> handleLamnaException(
