@@ -53,6 +53,13 @@ public class CuentaService {
                 .toList();
     }
 
+    public List<CuentaResponseDTO> listarCuentasPorEmail(String email) {
+        log.debug("Listando cuentas del usuario con email: {}", email);
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new UsuarioNoEncontradoException("Usuario no encontrado con email: " + email));
+        return listarCuentasPorUsuario(usuario.getId());
+    }
+
     public List<CuentaResponseDTO> listarTodas() {
         log.debug("Listando todas las cuentas registradas");
         return cuentaRepository.findAll().stream()
