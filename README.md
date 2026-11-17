@@ -93,8 +93,8 @@ Puedes definir las siguientes variables de entorno según las integraciones que 
 
 | Variable | Descripción |
 | :--- | :--- |
-| `GOOGLE_CLIENT_ID` | Client ID de Google Cloud Console para login OAuth2 |
-| `GOOGLE_CLIENT_SECRET` | Client Secret de Google Cloud Console para login OAuth2 |
+| `GOOGLE_CLIENT_ID_LAMNA` | Client ID de Google Cloud Console para login OAuth2 |
+| `GOOGLE_CLIENT_SECRET_LAMNA` | Client Secret de Google Cloud Console para login OAuth2 |
 | `GEMINI_API_KEY` | API Key de Google AI Studio (requerida si se activa el perfil `gemini`) |
 
 ### 4. Ejecutar la Aplicación

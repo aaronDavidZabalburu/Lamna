@@ -66,8 +66,9 @@ spring:
       client:
         registration:
           google:
-            client-id: ${GOOGLE_CLIENT_ID:}
-            client-secret: ${GOOGLE_CLIENT_SECRET:}
+            client-id: ${GOOGLE_CLIENT_ID_LAMNA:}
+            client-secret: ${GOOGLE_CLIENT_SECRET_LAMNA:}
+            scope: profile,email
   ai:
     ollama:
       base-url: ${lamna.ollama-url}

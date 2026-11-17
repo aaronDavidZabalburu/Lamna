@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lamna · Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        surface: '#141218',
+                        'surface-container': '#211f26',
+                        'surface-container-high': '#2b2930',
+                        primary: '#d0bcff',
+                        'on-primary': '#381e72',
+                        secondary: '#ccc2dc',
+                        'on-surface': '#e6e0e9',
+                        'on-surface-variant': '#cac4d0',
+                        outline: '#49454f'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="min-h-screen bg-surface text-on-surface">
+
+<!-- Barra superior -->
+<header class="sticky top-0 z-10 bg-surface/90 backdrop-blur">
+    <div class="mx-auto max-w-6xl flex items-center justify-between px-6 py-4">
+        <div class="flex items-center gap-3">
+            <span class="text-2xl">🦈</span>
+            <span class="text-xl font-semibold tracking-tight">Lamna</span>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="hidden sm:block text-right">
+                <p class="text-sm font-medium" th:text="${usuarioNombre}">Usuario</p>
+                <p class="text-xs text-on-surface-variant" th:text="${usuarioEmail}">email</p>
+            </div>
+            <img th:if="${usuarioFoto != null}" th:src="${usuarioFoto}" alt="Foto de perfil"
+                 referrerpolicy="no-referrer" class="h-10 w-10 rounded-full">
+            <form th:action="@{/logout}" method="post">
+                <button type="submit"
+                        class="rounded-full bg-surface-container-high px-4 py-2 text-sm text-on-surface-variant hover:text-on-surface transition">
+                    Salir
+                </button>
+            </form>
+        </div>
+    </div>
+</header>
+
+<main class="mx-auto max-w-6xl px-6 pb-28 space-y-8">
+
+    <!-- Mensajes flash -->
+    <div th:if="${mensaje}" class="rounded-2xl bg-emerald-500/10 text-emerald-300 text-sm px-5 py-3" th:text="${mensaje}"></div>
+    <div th:if="${error}" class="rounded-2xl bg-red-500/10 text-red-300 text-sm px-5 py-3" th:text="${error}"></div>
+
+    <!-- Resumen -->
+    <section class="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <p class="text-sm text-on-surface-variant">Saldo total</p>
+            <p class="text-5xl font-semibold tracking-tight mt-1">
+                <span th:text="${#numbers.formatDecimal(saldoTotal, 1, 'POINT', 2, 'COMMA')}">0,00</span>
+                <span class="text-3xl text-on-surface-variant">€</span>
+            </p>
+        </div>
+        <div class="flex gap-3">
+            <button type="button" onclick="document.getElementById('modal-cuenta').showModal()"
+                    class="rounded-full bg-primary text-on-primary font-medium px-6 py-3 transition hover:brightness-110">
+                + Nueva cuenta
+            </button>
+            <button type="button" onclick="document.getElementById('modal-transaccion').showModal()"
+                    th:disabled="${#lists.isEmpty(cuentas)}"
+                    class="rounded-full bg-surface-container-high text-on-surface font-medium px-6 py-3 transition hover:brightness-125 disabled:opacity-40 disabled:cursor-not-allowed">
+                + Nueva transacción
+            </button>
+        </div>
+    </section>
+
+    <!-- Cuentas -->
+    <section>
+        <h2 class="text-lg font-medium mb-4">Mis cuentas</h2>
+        <div th:if="${#lists.isEmpty(cuentas)}"
+             class="rounded-3xl bg-surface-container px-6 py-10 text-center text-on-surface-variant">
+            Aún no tienes cuentas. Crea la primera para empezar.
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <article th:each="c : ${cuentas}" class="rounded-3xl bg-surface-container p-6">
+                <div class="flex items-start justify-between">
+                    <h3 class="font-medium" th:text="${c.nombre}">Cuenta</h3>
+                    <span class="rounded-full bg-primary/15 text-primary text-xs px-3 py-1" th:text="${c.tipo}">TIPO</span>
+                </div>
+                <p class="mt-6 text-3xl font-semibold tracking-tight">
+                    <span th:text="${#numbers.formatDecimal(c.saldo, 1, 'POINT', 2, 'COMMA')}">0,00</span>
+                    <span class="text-xl text-on-surface-variant">€</span>
+                </p>
+            </article>
+        </div>
+    </section>
+
+    <!-- Últimas transacciones -->
+    <section>
+        <h2 class="text-lg font-medium mb-4">Últimas transacciones</h2>
+        <div class="rounded-3xl bg-surface-container overflow-hidden">
+            <div th:if="${#lists.isEmpty(transacciones)}" class="px-6 py-10 text-center text-on-surface-variant">
+                Todavía no hay movimientos registrados.
+            </div>
+            <table th:unless="${#lists.isEmpty(transacciones)}" class="w-full text-sm">
+                <thead class="text-left text-on-surface-variant">
+                <tr>
+                    <th class="px-6 py-4 font-medium">Concepto</th>
+                    <th class="px-6 py-4 font-medium hidden sm:table-cell">Cuenta</th>
+                    <th class="px-6 py-4 font-medium hidden md:table-cell">Categoría</th>
+                    <th class="px-6 py-4 font-medium hidden md:table-cell">Fecha</th>
+                    <th class="px-6 py-4 font-medium text-right">Importe</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-outline/40">
+                <tr th:each="t : ${transacciones}" class="hover:bg-surface-container-high/60 transition">
+                    <td class="px-6 py-4" th:text="${t.concepto}">Concepto</td>
+                    <td class="px-6 py-4 hidden sm:table-cell text-on-surface-variant" th:text="${t.cuentaNombre}">Cuenta</td>
+                    <td class="px-6 py-4 hidden md:table-cell">
+                        <span class="rounded-full bg-surface-container-high px-3 py-1 text-xs text-secondary" th:text="${t.categoria}">OTROS</span>
+                    </td>
+                    <td class="px-6 py-4 hidden md:table-cell text-on-surface-variant"
+                        th:text="${#temporals.format(t.fecha, 'dd/MM/yyyy HH:mm')}">01/01/2026</td>
+                    <td class="px-6 py-4 text-right font-medium tabular-nums"
+                        th:classappend="${t.tipo.name() == 'INGRESO'} ? 'text-emerald-400' : 'text-red-400'">
+                        <span th:text="${t.tipo.name() == 'INGRESO' ? '+' : '−'}">+</span>
+                        <span th:text="${#numbers.formatDecimal(t.importe, 1, 'POINT', 2, 'COMMA')}">0,00</span> €
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<!-- Modal: nueva cuenta -->
+<dialog id="modal-cuenta" class="w-full max-w-md rounded-3xl bg-surface-container text-on-surface p-0 backdrop:bg-black/60">
+    <form th:action="@{/cuentas}" method="post" class="p-8 space-y-5">
+        <h3 class="text-xl font-semibold">Nueva cuenta</h3>
+        <label class="block text-sm text-on-surface-variant">Nombre
+            <input type="text" name="nombre" required maxlength="100"
+                   class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
+        </label>
+        <label class="block text-sm text-on-surface-variant">Tipo
+            <select name="tipo" required
+                    class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
+                <option th:each="t : ${tiposCuenta}" th:value="${t}" th:text="${t}">PERSONAL</option>
+            </select>
+        </label>
+        <label class="block text-sm text-on-surface-variant">Saldo inicial (€)
+            <input type="number" name="saldo" step="0.01" min="0" value="0" required
+                   class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
+        </label>
+        <div class="flex justify-end gap-3 pt-2">
+            <button type="button" onclick="this.closest('dialog').close()"
+                    class="rounded-full px-5 py-2.5 text-sm text-on-surface-variant hover:text-on-surface">Cancelar</button>
+            <button type="submit"
+                    class="rounded-full bg-primary text-on-primary font-medium px-6 py-2.5 hover:brightness-110">Crear</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Modal: nueva transacción -->
+<dialog id="modal-transaccion" class="w-full max-w-md rounded-3xl bg-surface-container text-on-surface p-0 backdrop:bg-black/60">
+    <form th:action="@{/transacciones}" method="post" class="p-8 space-y-5">
+        <h3 class="text-xl font-semibold">Nueva transacción</h3>
+        <label class="block text-sm text-on-surface-variant">Cuenta
+            <select name="cuentaId" required
+                    class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
+                <option th:each="c : ${cuentas}" th:value="${c.id}" th:text="${c.nombre}">Cuenta</option>
+            </select>
+        </label>
+        <label class="block text-sm text-on-surface-variant">Concepto
+            <input type="text" name="concepto" required maxlength="255"
+                   class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
+        </label>
+        <div class="grid grid-cols-2 gap-4">
+            <label class="block text-sm text-on-surface-variant">Tipo
+                <select name="tipo" required
+                        class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
+                    <option th:each="t : ${tiposTransaccion}" th:value="${t}" th:text="${t}">GASTO</option>
+                </select>
+            </label>
+            <label class="block text-sm text-on-surface-variant">Importe (€)
+                <input type="number" name="importe" step="0.01" min="0.01" required
+                       class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
+            </label>
+        </div>
+        <label class="block text-sm text-on-surface-variant">Categoría
+            <select name="categoria"
+                    class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
+                <option th:each="cat : ${categorias}" th:value="${cat}" th:text="${cat}" th:selected="${cat.name() == 'OTROS'}">OTROS</option>
+            </select>
+        </label>
+        <div class="flex justify-end gap-3 pt-2">
+            <button type="button" onclick="this.closest('dialog').close()"
+                    class="rounded-full px-5 py-2.5 text-sm text-on-surface-variant hover:text-on-surface">Cancelar</button>
+            <button type="submit"
+                    class="rounded-full bg-primary text-on-primary font-medium px-6 py-2.5 hover:brightness-110">Registrar</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Asesor Financiero IA (placeholder para la fase de chat) -->
+<button id="btn-asesor" type="button" onclick="document.getElementById('panel-asesor').classList.toggle('hidden')"
+        class="fixed bottom-6 right-6 z-20 flex items-center gap-2 rounded-full bg-primary text-on-primary font-medium px-6 py-4 shadow-xl transition hover:brightness-110">
+    ✨ Asesor Financiero IA
+</button>
+<aside id="panel-asesor"
+       class="hidden fixed bottom-24 right-6 z-20 w-80 rounded-3xl bg-surface-container-high p-6 shadow-2xl">
+    <h3 class="font-semibold">Lamna AI</h3>
+    <p class="mt-2 text-sm text-on-surface-variant">
+        Tu asesor financiero estará disponible muy pronto. Podrás consultarle sobre ahorro,
+        presupuesto, cuentas conjuntas e inversión.
+    </p>
+</aside>
+
+</body>
+</html>
