@@ -5,10 +5,12 @@ import com.lamna.finance.dto.TransaccionResponseDTO;
 import com.lamna.finance.entity.Cuenta;
 import com.lamna.finance.entity.TipoTransaccion;
 import com.lamna.finance.entity.Transaccion;
+import com.lamna.finance.exception.CuentaNoEncontradaException;
+import com.lamna.finance.exception.SaldoInsuficienteException;
+import com.lamna.finance.exception.TransaccionNoEncontradaException;
 import com.lamna.finance.mapper.TransaccionMapper;
 import com.lamna.finance.repository.CuentaRepository;
 import com.lamna.finance.repository.TransaccionRepository;
-import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -34,9 +36,16 @@ public class TransaccionService {
                 dto.concepto(), dto.tipo(), dto.importe(), dto.cuentaId());
 
         Cuenta cuenta = cuentaRepository.findByIdForUpdate(dto.cuentaId())
-                .orElseThrow(() -> new EntityNotFoundException("Cuenta no encontrada con ID: " + dto.cuentaId()));
+                .orElseThrow(() -> new CuentaNoEncontradaException(dto.cuentaId()));
 
         BigDecimal saldoActual = cuenta.getSaldo() != null ? cuenta.getSaldo() : BigDecimal.ZERO;
+
+        if (dto.tipo() == TipoTransaccion.GASTO && saldoActual.compareTo(dto.importe()) < 0) {
+            log.warn("Intento de gasto ({}) superior al saldo disponible ({}) en la cuenta {}",
+                    dto.importe(), saldoActual, cuenta.getId());
+            throw new SaldoInsuficienteException(cuenta.getId(), saldoActual, dto.importe());
+        }
+
         BigDecimal nuevoSaldo = dto.tipo() == TipoTransaccion.INGRESO
                 ? saldoActual.add(dto.importe())
                 : saldoActual.subtract(dto.importe());
@@ -58,13 +67,20 @@ public class TransaccionService {
         log.info("Eliminando transacción con ID: {}", transaccionId);
 
         Transaccion transaccion = transaccionRepository.findById(transaccionId)
-                .orElseThrow(() -> new EntityNotFoundException("Transacción no encontrada con ID: " + transaccionId));
+                .orElseThrow(() -> new TransaccionNoEncontradaException(transaccionId));
 
         UUID cuentaId = transaccion.getCuenta().getId();
         Cuenta cuenta = cuentaRepository.findByIdForUpdate(cuentaId)
-                .orElseThrow(() -> new EntityNotFoundException("Cuenta no encontrada con ID: " + cuentaId));
+                .orElseThrow(() -> new CuentaNoEncontradaException(cuentaId));
 
         BigDecimal saldoActual = cuenta.getSaldo() != null ? cuenta.getSaldo() : BigDecimal.ZERO;
+
+        if (transaccion.getTipo() == TipoTransaccion.INGRESO && saldoActual.compareTo(transaccion.getImporte()) < 0) {
+            log.warn("No se puede revertir el ingreso ({}) porque dejaría en negativo el saldo ({}) de la cuenta {}",
+                    transaccion.getImporte(), saldoActual, cuentaId);
+            throw new SaldoInsuficienteException(cuentaId, saldoActual, transaccion.getImporte());
+        }
+
         BigDecimal nuevoSaldo = transaccion.getTipo() == TipoTransaccion.INGRESO
                 ? saldoActual.subtract(transaccion.getImporte())
                 : saldoActual.add(transaccion.getImporte());
@@ -87,7 +103,7 @@ public class TransaccionService {
     public TransaccionResponseDTO obtenerPorId(UUID transaccionId) {
         log.debug("Buscando transacción por ID: {}", transaccionId);
         Transaccion transaccion = transaccionRepository.findById(transaccionId)
-                .orElseThrow(() -> new EntityNotFoundException("Transacción no encontrada con ID: " + transaccionId));
+                .orElseThrow(() -> new TransaccionNoEncontradaException(transaccionId));
         return transaccionMapper.toResponseDTO(transaccion);
     }
 }

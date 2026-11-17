@@ -4,10 +4,11 @@ import com.lamna.finance.dto.CrearCuentaDTO;
 import com.lamna.finance.dto.CuentaResponseDTO;
 import com.lamna.finance.entity.Cuenta;
 import com.lamna.finance.entity.Usuario;
+import com.lamna.finance.exception.CuentaNoEncontradaException;
+import com.lamna.finance.exception.UsuarioNoEncontradoException;
 import com.lamna.finance.mapper.CuentaMapper;
 import com.lamna.finance.repository.CuentaRepository;
 import com.lamna.finance.repository.UsuarioRepository;
-import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -36,7 +37,7 @@ public class CuentaService {
         log.info("Creando nueva cuenta '{}' de tipo {} para el usuario {}", dto.nombre(), dto.tipo(), usuarioId);
 
         Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado con ID: " + usuarioId));
+                .orElseThrow(() -> new UsuarioNoEncontradoException(usuarioId));
 
         Cuenta cuenta = cuentaMapper.toEntity(dto, usuario);
         Cuenta cuentaGuardada = cuentaRepository.save(cuenta);
@@ -62,7 +63,7 @@ public class CuentaService {
     public CuentaResponseDTO obtenerPorId(UUID cuentaId) {
         log.debug("Buscando cuenta por ID: {}", cuentaId);
         Cuenta cuenta = cuentaRepository.findById(cuentaId)
-                .orElseThrow(() -> new EntityNotFoundException("Cuenta no encontrada con ID: " + cuentaId));
+                .orElseThrow(() -> new CuentaNoEncontradaException(cuentaId));
         return cuentaMapper.toResponseDTO(cuenta);
     }
 
@@ -70,7 +71,7 @@ public class CuentaService {
     public void eliminarCuenta(UUID cuentaId) {
         log.info("Eliminando cuenta con ID: {}", cuentaId);
         Cuenta cuenta = cuentaRepository.findByIdForUpdate(cuentaId)
-                .orElseThrow(() -> new EntityNotFoundException("Cuenta no encontrada con ID: " + cuentaId));
+                .orElseThrow(() -> new CuentaNoEncontradaException(cuentaId));
         cuentaRepository.delete(cuenta);
         log.info("Cuenta eliminada correctamente: {}", cuentaId);
     }
