@@ -1,0 +1,17 @@
+services:
+  mysql:
+    image: mysql:8.0.35
+    container_name: lamna-mysql
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: lamna_db
+      MYSQL_USER: lamna_user
+      MYSQL_PASSWORD: lamna_password
+    volumes:
+      - lamna_mysql_data:/var/lib/mysql
+
+volumes:
+  lamna_mysql_data:

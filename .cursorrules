@@ -1,0 +1,9 @@
+# Reglas Estrictas del Proyecto Lamna (Curso IA + DAW)
+1. USO OBLIGATORIO DE LOMBOK:
+   - En Entidades JPA: Usa SIEMPRE `@Getter`, `@Setter`, `@NoArgsConstructor`, `@AllArgsConstructor` y `@Builder`. NUNCA uses `@Data` en entidades JPA para evitar ciclos infinitos en relaciones bidireccionales.
+   - En Services, Controllers, Mappers y Components: Usa SIEMPRE `@RequiredArgsConstructor` para la inyección de dependencias por constructor (declarando las dependencias como `private final`) y `@Slf4j` para trazabilidad.
+   - Configura `lombok.config` en la raíz con `lombok.copyableAnnotations += org.springframework.beans.factory.annotation.Qualifier` para que `@RequiredArgsConstructor` respete los `@Qualifier`.
+2. DTOs Y PROPIEDADES: Todos los DTOs de transferencia y las clases `@ConfigurationProperties` deben ser `record` de Java inmutables con Bean Validation (`@NotBlank`, `@Size`, `@Valid`).
+3. ARQUITECTURA DE VISTAS: Usa Spring MVC con plantillas Thymeleaf (`src/main/resources/templates/`) estilizadas con Tailwind CSS ( estética Material 3 / Dark Mode). Usa `@RestController` únicamente para los endpoints asíncronos del Chat IA y SSE.
+4. IDIOMA: Dominio financiero y variables de negocio en español (`Cuenta`, `Transaccion`, `AsesorProperties`, `mensaje`). Infraestructura técnica en inglés (`ModelRouter`, `TaskType`, `GlobalExceptionHandler`).
+5. MODO DE TRABAJO PROGRESIVO: Genera únicamente los archivos solicitados en la fase actual. No adelantes código de fases futuras.
