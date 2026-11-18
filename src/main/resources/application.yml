@@ -2,7 +2,7 @@ spring:
   application:
     name: lamna
   profiles:
-    active: local
+    active: local,gemini
   ai:
     model:
       chat: ollama
@@ -85,7 +85,7 @@ spring:
   ai:
     google:
       genai:
-        api-key: ${GEMINI_API_KEY:}
+        api-key: ${Gemini_API_KEY:}
         chat:
           options:
             model: gemini-2.5-flash

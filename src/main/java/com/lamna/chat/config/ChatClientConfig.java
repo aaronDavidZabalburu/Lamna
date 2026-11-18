@@ -6,6 +6,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.google.genai.GoogleGenAiChatModel;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.ollama.OllamaChatModel;
@@ -14,6 +17,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.util.Assert;
+import reactor.core.publisher.Flux;
 
 @Slf4j
 @Configuration
@@ -37,23 +41,54 @@ public class ChatClientConfig {
     @Bean(name = "chatClientGemini")
     @Profile("gemini")
     public ChatClient chatClientGemini(
-            @Value("${spring.ai.google.genai.api-key:}") String apiKey,
-            @Value("${spring.ai.google.genai.chat.options.model}") String modelo,
+            @Value("${spring.ai.google.genai.api-key:${Gemini_API_Key_PRO:${GEMINI_API_KEY:}}}") String apiKey,
+            @Value("${spring.ai.google.genai.chat.options.model:gemini-2.5-flash}") String modelo,
             AsesorProperties asesor,
             ChatMemory chatMemory
     ) {
-        Assert.hasText(apiKey,
-                "El perfil 'gemini' está activo pero GEMINI_API_KEY no está definida. "
+        String cleanKey = apiKey != null ? apiKey.trim() : "";
+        Assert.hasText(cleanKey,
+                "El perfil 'gemini' está activo pero GEMINI_API_KEY / Gemini_API_Key_PRO no está definida. "
                         + "Define la variable de entorno o desactiva el perfil.");
 
         log.info("Registrando ChatClient 'chatClientGemini' sobre Google GenAI (modelo: {}, con memoria de conversación)", modelo);
 
-        GoogleGenAiChatModel geminiChatModel = GoogleGenAiChatModel.builder()
-                .genAiClient(Client.builder().apiKey(apiKey).build())
-                .defaultOptions(GoogleGenAiChatOptions.builder().model(modelo).build())
+        GoogleGenAiChatOptions options = GoogleGenAiChatOptions.builder().model(modelo).build();
+
+        GoogleGenAiChatModel standardModel = GoogleGenAiChatModel.builder()
+                .genAiClient(Client.builder().apiKey(cleanKey).vertexAI(false).build())
+                .defaultOptions(options)
                 .build();
 
-        return ChatClient.builder(geminiChatModel)
+        GoogleGenAiChatModel vertexExpressModel = GoogleGenAiChatModel.builder()
+                .genAiClient(Client.builder().apiKey(cleanKey).vertexAI(true).build())
+                .defaultOptions(options)
+                .build();
+
+        ChatModel resilientGeminiModel = new ChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                try {
+                    return standardModel.call(prompt);
+                } catch (Exception exStandard) {
+                    log.debug("Fallo en endpoint estándar de Gemini ({}), reintentando vía Vertex AI Express...",
+                            causaRaiz(exStandard).getMessage());
+                    return vertexExpressModel.call(prompt);
+                }
+            }
+
+            @Override
+            public Flux<ChatResponse> stream(Prompt prompt) {
+                return standardModel.stream(prompt)
+                        .onErrorResume(exStandard -> {
+                            log.debug("Fallo en stream estándar de Gemini ({}), reintentando vía Vertex AI Express...",
+                                    causaRaiz(exStandard).getMessage());
+                            return vertexExpressModel.stream(prompt);
+                        });
+            }
+        };
+
+        return ChatClient.builder(resilientGeminiModel)
                 .defaultSystem(systemPromptAsesor(asesor))
                 .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
                 .build();
@@ -63,5 +98,13 @@ public class ChatClientConfig {
         String prompt = asesor.systemPrompts().get(PROMPT_ASESOR);
         Assert.hasText(prompt, "Falta el system prompt 'lamna.asesor.system-prompts.asesor' en la configuración");
         return prompt;
+    }
+
+    private static Throwable causaRaiz(Throwable t) {
+        Throwable result = t;
+        while (result.getCause() != null && result.getCause() != result) {
+            result = result.getCause();
+        }
+        return result;
     }
 }
