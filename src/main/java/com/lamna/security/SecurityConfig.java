@@ -11,9 +11,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -34,8 +34,7 @@ public class SecurityConfig {
                 log.debug("Configurando SecurityFilterChain para Lamna");
 
                 http
-                                // TODO: reactivar CSRF cuando los formularios estén estabilizados
-                                .csrf(AbstractHttpConfigurer::disable)
+                                .csrf(Customizer.withDefaults())
                                 .authorizeHttpRequests(auth -> auth
                                                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR)
                                                 .permitAll()

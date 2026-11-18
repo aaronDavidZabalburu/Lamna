@@ -4,6 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:content="${_csrf.token}" />
+    <meta name="_csrf_header" th:content="${_csrf.headerName}" />
     <title>Lamna · Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -217,194 +219,207 @@
         </form>
     </dialog>
 
-<!-- Asesor Financiero IA: Botón flotante + Panel lateral (Offcanvas) -->
-<button id="btn-asesor" type="button"
+    <!-- Asesor Financiero IA: Botón flotante + Panel lateral (Offcanvas) -->
+    <button id="btn-asesor" type="button"
+        onclick="document.getElementById('panel-asesor').classList.remove('translate-x-full'); document.getElementById('chat-overlay').classList.remove('hidden'); document.getElementById('chat-input').focus();"
         class="fixed bottom-6 right-6 z-20 flex items-center gap-2 rounded-full bg-primary text-on-primary font-medium px-6 py-4 shadow-xl transition hover:brightness-110">
-    ✨ Asesor Financiero IA
-</button>
+        ✨ Asesor Financiero IA
+    </button>
 
-<div id="chat-overlay" class="hidden fixed inset-0 z-30 bg-black/60 backdrop-blur-xs"></div>
+    <div id="chat-overlay"
+        onclick="document.getElementById('panel-asesor').classList.add('translate-x-full'); this.classList.add('hidden');"
+        class="hidden fixed inset-0 z-30 bg-black/60 backdrop-blur-xs"></div>
 
-<aside id="panel-asesor" aria-label="Asesor Financiero IA"
-       class="fixed inset-y-0 right-0 z-40 flex w-full sm:w-[28rem] translate-x-full flex-col bg-surface-container shadow-2xl transition-transform duration-300">
-    <!-- Cabecera del Panel -->
-    <header class="flex items-center justify-between border-b border-outline/40 px-6 py-4">
-        <div class="flex items-center gap-3">
-            <span class="text-2xl">✨</span>
-            <div>
-                <h3 class="font-semibold text-on-surface">Lamna AI</h3>
-                <p class="text-xs text-on-surface-variant">Asesor Financiero Personal y de Pareja</p>
+    <aside id="panel-asesor" aria-label="Asesor Financiero IA"
+        class="fixed inset-y-0 right-0 z-40 flex w-full sm:w-[28rem] translate-x-full flex-col bg-surface-container shadow-2xl transition-transform duration-300">
+        <!-- Cabecera del Panel -->
+        <header class="flex items-center justify-between border-b border-outline/40 px-6 py-4">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">✨</span>
+                <div>
+                    <h3 class="font-semibold text-on-surface">Lamna AI</h3>
+                    <p class="text-xs text-on-surface-variant">Asesor Financiero Personal y de Pareja</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btn-limpiar-historial" type="button"
+                    class="rounded-full bg-surface-container-high px-4 py-2 text-xs font-medium text-on-surface-variant hover:text-on-surface transition">
+                    Limpiar Historial
+                </button>
+                <button id="btn-cerrar-asesor" type="button" aria-label="Cerrar panel"
+                    onclick="document.getElementById('panel-asesor').classList.add('translate-x-full'); document.getElementById('chat-overlay').classList.add('hidden');"
+                    class="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition">
+                    ✕
+                </button>
+            </div>
+        </header>
+
+        <!-- Historial de Mensajes -->
+        <div id="chat-history" class="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+            <div id="chat-placeholder"
+                class="rounded-2xl bg-surface-container-high/60 p-4 text-sm text-on-surface-variant">
+                Hola, soy <strong class="text-primary">Lamna AI</strong>. Pregúntame sobre ahorro, presupuesto, cuentas
+                conjuntas, categorización o inversión.
             </div>
         </div>
-        <div class="flex items-center gap-2">
-            <button id="btn-limpiar-historial" type="button"
-                    class="rounded-full bg-surface-container-high px-4 py-2 text-xs font-medium text-on-surface-variant hover:text-on-surface transition">
-                Limpiar Historial
-            </button>
-            <button id="btn-cerrar-asesor" type="button" aria-label="Cerrar panel"
-                    class="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition">
-                ✕
-            </button>
+
+        <!-- Indicador de Pensando... -->
+        <div id="chat-thinking" class="hidden px-6 py-2 text-xs font-medium text-primary animate-pulse">
+            ✨ Lamna AI está pensando...
         </div>
-    </header>
 
-    <!-- Historial de Mensajes -->
-    <div id="chat-history" class="flex-1 space-y-4 overflow-y-auto px-6 py-4">
-        <div id="chat-placeholder" class="rounded-2xl bg-surface-container-high/60 p-4 text-sm text-on-surface-variant">
-            Hola, soy <strong class="text-primary">Lamna AI</strong>. Pregúntame sobre ahorro, presupuesto, cuentas conjuntas, categorización o inversión.
-        </div>
-    </div>
-
-    <!-- Indicador de Pensando... -->
-    <div id="chat-thinking" class="hidden px-6 py-2 text-xs font-medium text-primary animate-pulse">
-        ✨ Lamna AI está pensando...
-    </div>
-
-    <!-- Formulario del Chat -->
-    <form id="chat-form" class="border-t border-outline/40 p-4 space-y-3 bg-surface-container">
-        <div class="flex items-center justify-between gap-2">
-            <label for="chat-modo" class="text-xs text-on-surface-variant">Motor IA:</label>
-            <select id="chat-modo"
+        <!-- Formulario del Chat -->
+        <form id="chat-form" class="border-t border-outline/40 p-4 space-y-3 bg-surface-container">
+            <div class="flex items-center justify-between gap-2">
+                <label for="chat-modo" class="text-xs text-on-surface-variant">Motor IA:</label>
+                <select id="chat-modo"
                     class="flex-1 rounded-xl bg-surface-container-high px-3 py-2 text-xs font-medium text-on-surface outline-none focus:ring-2 focus:ring-primary">
-                <option value="CHAT_SIMPLE">Ollama Local</option>
-                <option value="ASESOR_FINANCIERO" selected>Gemini</option>
-            </select>
-        </div>
-        <div class="flex items-center gap-2">
-            <input type="text" id="chat-input" required maxlength="2000" autocomplete="off"
-                   placeholder="Escribe tu consulta financiera..."
-                   class="min-w-0 flex-1 rounded-full bg-surface-container-high px-5 py-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary disabled:opacity-50">
-            <button type="submit" id="chat-submit"
+                    <option value="CHAT_SIMPLE">Ollama Local</option>
+                    <option value="ASESOR_FINANCIERO" selected>Gemini</option>
+                </select>
+            </div>
+            <div class="flex items-center gap-2">
+                <input type="text" id="chat-input" required maxlength="2000" autocomplete="off"
+                    placeholder="Escribe tu consulta financiera..."
+                    class="min-w-0 flex-1 rounded-full bg-surface-container-high px-5 py-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary disabled:opacity-50">
+                <button type="submit" id="chat-submit"
                     class="rounded-full bg-primary px-6 py-3 text-sm font-medium text-on-primary transition hover:brightness-110 disabled:opacity-50">
-                Enviar
-            </button>
-        </div>
-    </form>
-</aside>
+                    Enviar
+                </button>
+            </div>
+        </form>
+    </aside>
 
-<script>
-    (function () {
-        const panelAsesor = document.getElementById('panel-asesor');
-        const chatOverlay = document.getElementById('chat-overlay');
-        const btnAsesor = document.getElementById('btn-asesor');
-        const btnCerrar = document.getElementById('btn-cerrar-asesor');
-        const btnLimpiar = document.getElementById('btn-limpiar-historial');
-        const chatHistory = document.getElementById('chat-history');
-        const chatThinking = document.getElementById('chat-thinking');
-        const chatForm = document.getElementById('chat-form');
-        const chatInput = document.getElementById('chat-input');
-        const chatSubmit = document.getElementById('chat-submit');
-        const chatModo = document.getElementById('chat-modo');
+    <script>
+            (function () {
+                const panelAsesor = document.getElementById('panel-asesor');
+                const chatOverlay = document.getElementById('chat-overlay');
+                const btnAsesor = document.getElementById('btn-asesor');
+                const btnCerrar = document.getElementById('btn-cerrar-asesor');
+                const btnLimpiar = document.getElementById('btn-limpiar-historial');
+                const chatHistory = document.getElementById('chat-history');
+                const chatThinking = document.getElementById('chat-thinking');
+                const chatForm = document.getElementById('chat-form');
+                const chatInput = document.getElementById('chat-input');
+                const chatSubmit = document.getElementById('chat-submit');
+                const chatModo = document.getElementById('chat-modo');
 
-        const STORAGE_KEY = 'lamna_conversation_id';
-        let currentConversationId = sessionStorage.getItem(STORAGE_KEY) || generarUUID();
-        sessionStorage.setItem(STORAGE_KEY, currentConversationId);
-        let activeEventSource = null;
+                const STORAGE_KEY = 'lamna_conversation_id';
+                let currentConversationId = sessionStorage.getItem(STORAGE_KEY) || generarUUID();
+                sessionStorage.setItem(STORAGE_KEY, currentConversationId);
+                let activeEventSource = null;
 
-        function generarUUID() {
-            return (window.crypto && crypto.randomUUID)
-                ? crypto.randomUUID()
-                : 'conv-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
-        }
-
-        function abrirPanel() {
-            panelAsesor.classList.remove('translate-x-full');
-            chatOverlay.classList.remove('hidden');
-            chatInput.focus();
-        }
-
-        function cerrarPanel() {
-            panelAsesor.classList.add('translate-x-full');
-            chatOverlay.classList.add('hidden');
-        }
-
-        function escapeHtml(texto) {
-            const div = document.createElement('div');
-            div.textContent = texto;
-            return div.innerHTML;
-        }
-
-        function setEstadoPensando(pensando) {
-            chatInput.disabled = pensando;
-            chatSubmit.disabled = pensando;
-            chatModo.disabled = pensando;
-            chatThinking.classList.toggle('hidden', !pensando);
-            if (!pensando) {
-                chatInput.focus();
-            }
-        }
-
-        function scrollAlFinal() {
-            chatHistory.scrollTop = chatHistory.scrollHeight;
-        }
-
-        btnAsesor.addEventListener('click', abrirPanel);
-        btnCerrar.addEventListener('click', cerrarPanel);
-        chatOverlay.addEventListener('click', cerrarPanel);
-
-        btnLimpiar.addEventListener('click', function () {
-            if (activeEventSource) {
-                activeEventSource.close();
-                activeEventSource = null;
-                setEstadoPensando(false);
-            }
-            fetch('/api/chat/' + encodeURIComponent(currentConversationId), { method: 'DELETE' })
-                .finally(function () {
-                    chatHistory.innerHTML = '';
-                    currentConversationId = generarUUID();
-                    sessionStorage.setItem(STORAGE_KEY, currentConversationId);
-                });
-        });
-
-        chatForm.addEventListener('submit', function (e) {
-            e.preventDefault();
-            const mensaje = chatInput.value.trim();
-            if (!mensaje) {
-                return;
-            }
-
-            const modo = chatModo.value;
-            chatInput.value = '';
-            setEstadoPensando(true);
-
-            // Burbuja del usuario
-            const userBubble = document.createElement('div');
-            userBubble.className = 'ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-on-primary px-4 py-3 text-sm break-words';
-            userBubble.textContent = mensaje;
-            chatHistory.appendChild(userBubble);
-
-            // Burbuja vacía para la respuesta de la IA
-            const aiBubble = document.createElement('div');
-            aiBubble.className = 'mr-auto max-w-[85%] rounded-2xl rounded-bl-sm bg-surface-container-high text-on-surface px-4 py-3 text-sm leading-relaxed break-words';
-            chatHistory.appendChild(aiBubble);
-            scrollAlFinal();
-
-            const eventSource = new EventSource(
-                '/api/chat/stream?mensaje=' + encodeURIComponent(mensaje)
-                + '&modo=' + encodeURIComponent(modo)
-                + '&conversationId=' + encodeURIComponent(currentConversationId)
-            );
-            activeEventSource = eventSource;
-            let recibioFragmentos = false;
-
-            eventSource.onmessage = (e) => {
-                recibioFragmentos = true;
-                aiBubble.innerHTML += escapeHtml(e.data);
-                scrollAlFinal();
-            };
-
-            eventSource.onerror = (e) => {
-                eventSource.close();
-                activeEventSource = null;
-                if (!recibioFragmentos && !aiBubble.innerHTML) {
-                    aiBubble.innerHTML = '<span class="text-red-300">No se pudo conectar con el modelo seleccionado. Si elegiste Gemini, asegúrate de tener activo el perfil <code>gemini</code> y configurada <code>GEMINI_API_KEY</code>.</span>';
+                function generarUUID() {
+                    return (window.crypto && crypto.randomUUID)
+                        ? crypto.randomUUID()
+                        : 'conv-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
                 }
-                setEstadoPensando(false);
-                scrollAlFinal();
-            };
-        });
-    })();
-</script>
+
+                function abrirPanel() {
+                    panelAsesor.classList.remove('translate-x-full');
+                    chatOverlay.classList.remove('hidden');
+                    chatInput.focus();
+                }
+
+                function cerrarPanel() {
+                    panelAsesor.classList.add('translate-x-full');
+                    chatOverlay.classList.add('hidden');
+                }
+
+                function escapeHtml(texto) {
+                    const div = document.createElement('div');
+                    div.textContent = texto;
+                    return div.innerHTML;
+                }
+
+                function setEstadoPensando(pensando) {
+                    chatInput.disabled = pensando;
+                    chatSubmit.disabled = pensando;
+                    chatModo.disabled = pensando;
+                    chatThinking.classList.toggle('hidden', !pensando);
+                    if (!pensando) {
+                        chatInput.focus();
+                    }
+                }
+
+                function scrollAlFinal() {
+                    chatHistory.scrollTop = chatHistory.scrollHeight;
+                }
+
+                btnAsesor.addEventListener('click', abrirPanel);
+                btnCerrar.addEventListener('click', cerrarPanel);
+                chatOverlay.addEventListener('click', cerrarPanel);
+
+                btnLimpiar.addEventListener('click', function () {
+                    if (activeEventSource) {
+                        activeEventSource.close();
+                        activeEventSource = null;
+                        setEstadoPensando(false);
+                    }
+                    const csrfToken = document.querySelector("meta[name='_csrf']").content;
+                    const csrfHeader = document.querySelector("meta[name='_csrf_header']").content;
+                    fetch('/api/chat/' + encodeURIComponent(currentConversationId), {
+                        method: 'DELETE',
+                        headers: {
+                            [csrfHeader]: csrfToken
+                        }
+                    })
+                        .finally(function () {
+                            chatHistory.innerHTML = '';
+                            currentConversationId = generarUUID();
+                            sessionStorage.setItem(STORAGE_KEY, currentConversationId);
+                        });
+                });
+
+                chatForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        const mensaje = chatInput.value.trim();
+                        if (!mensaje) {
+                            return;
+                        }
+
+                        const modo = chatModo.value;
+                        chatInput.value = '';
+                        setEstadoPensando(true);
+
+                        // Burbuja del usuario
+                        const userBubble = document.createElement('div');
+                        userBubble.className = 'ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-on-primary px-4 py-3 text-sm break-words';
+                        userBubble.textContent = mensaje;
+                        chatHistory.appendChild(userBubble);
+
+                        // Burbuja vacía para la respuesta de la IA
+                        const aiBubble = document.createElement('div');
+                        aiBubble.className = 'mr-auto max-w-[85%] rounded-2xl rounded-bl-sm bg-surface-container-high text-on-surface px-4 py-3 text-sm leading-relaxed break-words';
+                        chatHistory.appendChild(aiBubble);
+                        scrollAlFinal();
+
+                        const eventSource = new EventSource(
+                            '/api/chat/stream?mensaje=' + encodeURIComponent(mensaje)
+                            + '&modo=' + encodeURIComponent(modo)
+                            + '&conversationId=' + encodeURIComponent(currentConversationId)
+                        );
+                        activeEventSource = eventSource;
+                        let recibioFragmentos = false;
+
+                        eventSource.onmessage = (e) => {
+                            recibioFragmentos = true;
+                            aiBubble.innerHTML += escapeHtml(e.data);
+                            scrollAlFinal();
+                        };
+
+                        eventSource.onerror = (e) => {
+                            eventSource.close();
+                            activeEventSource = null;
+                            if (!recibioFragmentos && !aiBubble.innerHTML) {
+                                aiBubble.innerHTML = '<span class="text-red-300">No se pudo conectar con el modelo seleccionado. Si elegiste Gemini, asegúrate de tener activo el perfil <code>gemini</code> y configurada <code>GEMINI_API_KEY</code>.</span>';
+                            }
+                            setEstadoPensando(false);
+                            scrollAlFinal();
+                        };
+                    });
+                })();
+    </script>
 
 </body>
 
