@@ -46,7 +46,7 @@ public class Transaccion {
     private TipoTransaccion tipo;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "VARCHAR(50)")
     private CategoriaTransaccion categoria;
 
     @Builder.Default

@@ -77,7 +77,7 @@
                     class="rounded-full bg-primary text-on-primary font-medium px-6 py-3 transition hover:brightness-110">
                     + Nueva cuenta
                 </button>
-                <button type="button" onclick="document.getElementById('modal-transaccion').showModal()"
+                <button id="btn-abrir-modal-transaccion" type="button" onclick="document.getElementById('modal-transaccion').showModal()"
                     th:disabled="${#lists.isEmpty(cuentas)}"
                     class="rounded-full bg-surface-container-high text-on-surface font-medium px-6 py-3 transition hover:brightness-125 disabled:opacity-40 disabled:cursor-not-allowed">
                     + Nueva transacción
@@ -203,13 +203,22 @@
                         class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
                 </label>
             </div>
-            <label class="block text-sm text-on-surface-variant">Categoría
-                <select name="categoria"
+            <div>
+                <div class="flex items-center justify-between gap-2">
+                    <label for="transaccion-categoria" class="text-sm text-on-surface-variant">Categoría</label>
+                    <button id="btn-sugerir-categoria" type="button"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-primary transition hover:bg-primary/25 disabled:opacity-50 disabled:cursor-not-allowed">
+                        ✨ Sugerir con IA
+                    </button>
+                </div>
+                <select id="transaccion-categoria" name="categoria"
                     class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
                     <option th:each="cat : ${categorias}" th:value="${cat}" th:text="${cat}"
                         th:selected="${cat.name() == 'OTROS'}">OTROS</option>
                 </select>
-            </label>
+                <div id="ia-categoria-feedback"
+                    class="hidden mt-2 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed"></div>
+            </div>
             <div class="flex justify-end gap-3 pt-2">
                 <button type="button" onclick="this.closest('dialog').close()"
                     class="rounded-full px-5 py-2.5 text-sm text-on-surface-variant hover:text-on-surface">Cancelar</button>
@@ -418,6 +427,129 @@
                             scrollAlFinal();
                         };
                     });
+
+                // Sugerencia de categoría IA en modal de transacciones
+                const modalTransaccion = document.getElementById('modal-transaccion');
+                const btnAbrirModalTransaccion = document.getElementById('btn-abrir-modal-transaccion');
+                const btnSugerirCategoria = document.getElementById('btn-sugerir-categoria');
+                const iaCategoriaFeedback = document.getElementById('ia-categoria-feedback');
+
+                if (modalTransaccion && btnSugerirCategoria && iaCategoriaFeedback) {
+                    const inputConcepto = modalTransaccion.querySelector("input[name='concepto']");
+                    const selectTipo = modalTransaccion.querySelector("select[name='tipo']");
+                    const selectCategoria = modalTransaccion.querySelector("select[name='categoria']");
+                    const TEXTO_BTN_SUGERIR = '✨ Sugerir con IA';
+                    const FEEDBACK_BASE_CLASS = 'mt-2 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed';
+                    let categoriaAbortController = null;
+
+                    function resetearFeedbackCategoria() {
+                        if (categoriaAbortController) {
+                            categoriaAbortController.abort();
+                            categoriaAbortController = null;
+                        }
+                        btnSugerirCategoria.disabled = false;
+                        btnSugerirCategoria.textContent = TEXTO_BTN_SUGERIR;
+                        iaCategoriaFeedback.className = 'hidden ' + FEEDBACK_BASE_CLASS;
+                        iaCategoriaFeedback.textContent = '';
+                    }
+
+                    function mostrarFeedbackExito(categoria, confianza, justificacion) {
+                        const pct = typeof confianza === 'number' && !Number.isNaN(confianza)
+                            ? Math.round(confianza * 100) + '%'
+                            : '';
+                        iaCategoriaFeedback.className = FEEDBACK_BASE_CLASS + ' bg-primary/10 text-on-surface border border-primary/25';
+                        iaCategoriaFeedback.innerHTML =
+                            '<div class="flex items-center justify-between gap-2 font-medium text-primary">'
+                            + '<span>✨ Sugerencia: ' + escapeHtml(categoria) + '</span>'
+                            + (pct ? '<span class="rounded-full bg-primary/20 px-2 py-0.5 text-[11px]">' + escapeHtml(pct) + ' confianza</span>' : '')
+                            + '</div>'
+                            + (justificacion ? '<p class="mt-1 text-on-surface-variant">' + escapeHtml(justificacion) + '</p>' : '');
+                    }
+
+                    function mostrarFeedbackAviso(mensaje) {
+                        iaCategoriaFeedback.className = FEEDBACK_BASE_CLASS + ' bg-surface-container-high text-on-surface-variant border border-outline/60';
+                        iaCategoriaFeedback.textContent = mensaje;
+                    }
+
+                    modalTransaccion.addEventListener('close', resetearFeedbackCategoria);
+                    if (btnAbrirModalTransaccion) {
+                        btnAbrirModalTransaccion.addEventListener('click', resetearFeedbackCategoria);
+                    }
+
+                    btnSugerirCategoria.addEventListener('click', async function () {
+                        const concepto = inputConcepto ? inputConcepto.value.trim() : '';
+                        if (!concepto) {
+                            mostrarFeedbackAviso('Escribe un concepto para sugerir la categoría automáticamente.');
+                            if (inputConcepto) {
+                                inputConcepto.focus();
+                            }
+                            return;
+                        }
+
+                        if (categoriaAbortController) {
+                            categoriaAbortController.abort();
+                        }
+
+                        const controller = new AbortController();
+                        categoriaAbortController = controller;
+                        btnSugerirCategoria.disabled = true;
+                        btnSugerirCategoria.textContent = '✨ Analizando...';
+                        iaCategoriaFeedback.className = 'hidden ' + FEEDBACK_BASE_CLASS;
+                        iaCategoriaFeedback.textContent = '';
+
+                        const params = new URLSearchParams({ concepto: concepto });
+                        if (selectTipo && selectTipo.value) {
+                            params.set('tipo', selectTipo.value);
+                        }
+
+                        try {
+                            const response = await fetch('/api/analisis/categorizar?' + params.toString(), {
+                                headers: { Accept: 'application/json' },
+                                signal: controller.signal
+                            });
+
+                            if (!response.ok) {
+                                let mensajeError = 'No se pudo sugerir una categoría automáticamente. Puedes seleccionarla manualmente.';
+                                try {
+                                    const errBody = await response.json();
+                                    if (errBody && errBody.message) {
+                                        mensajeError = errBody.message + ' Puedes elegir la categoría manualmente.';
+                                    }
+                                } catch (_) {
+                                    // Ignorar si el cuerpo no es JSON
+                                }
+                                mostrarFeedbackAviso(mensajeError);
+                                return;
+                            }
+
+                            const data = await response.json();
+                            if (data && data.categoria && selectCategoria) {
+                                const existeOpcion = Array.from(selectCategoria.options)
+                                    .some(opt => opt.value === data.categoria);
+                                if (existeOpcion) {
+                                    selectCategoria.value = data.categoria;
+                                }
+                            }
+
+                            if (data && data.categoria) {
+                                mostrarFeedbackExito(data.categoria, data.nivelConfianza, data.justificacion);
+                            } else {
+                                mostrarFeedbackAviso('No se recibió una categoría válida. Puedes seleccionarla manualmente.');
+                            }
+                        } catch (err) {
+                            if (err && err.name === 'AbortError') {
+                                return;
+                            }
+                            mostrarFeedbackAviso('No se pudo conectar con el servicio de categorización. Puedes seleccionar la categoría manualmente.');
+                        } finally {
+                            if (categoriaAbortController === controller) {
+                                categoriaAbortController = null;
+                                btnSugerirCategoria.disabled = false;
+                                btnSugerirCategoria.textContent = TEXTO_BTN_SUGERIR;
+                            }
+                        }
+                    });
+                }
                 })();
     </script>
 

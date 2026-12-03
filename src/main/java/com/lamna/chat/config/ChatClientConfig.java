@@ -12,6 +12,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.google.genai.GoogleGenAiChatModel;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.ollama.OllamaChatModel;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,33 +26,18 @@ public class ChatClientConfig {
 
     private static final String PROMPT_ASESOR = "asesor";
 
-    @Bean(name = "chatClientSimple")
-    public ChatClient chatClientSimple(
-            OllamaChatModel ollamaChatModel,
-            AsesorProperties asesor,
-            ChatMemory chatMemory
-    ) {
-        log.info("Registrando ChatClient 'chatClientSimple' sobre Ollama (con memoria de conversación)");
-        return ChatClient.builder(ollamaChatModel)
-                .defaultSystem(systemPromptAsesor(asesor))
-                .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-                .build();
-    }
-
-    @Bean(name = "chatClientGemini")
+    @Bean(name = "geminiResilientChatModel")
     @Profile("gemini")
-    public ChatClient chatClientGemini(
-            @Value("${spring.ai.google.genai.api-key:${Gemini_API_Key_PRO:${GEMINI_API_KEY:}}}") String apiKey,
-            @Value("${spring.ai.google.genai.chat.options.model:gemini-2.5-flash}") String modelo,
-            AsesorProperties asesor,
-            ChatMemory chatMemory
+    public ChatModel geminiResilientChatModel(
+            @Value("${spring.ai.google.genai.api-key:${GEMINI_API_KEY:${Gemini_API_KEY:}}}") String apiKey,
+            @Value("${spring.ai.google.genai.chat.options.model:gemini-2.5-flash}") String modelo
     ) {
         String cleanKey = apiKey != null ? apiKey.trim() : "";
         Assert.hasText(cleanKey,
-                "El perfil 'gemini' está activo pero GEMINI_API_KEY / Gemini_API_Key_PRO no está definida. "
+                "El perfil 'gemini' está activo pero GEMINI_API_KEY no está definida. "
                         + "Define la variable de entorno o desactiva el perfil.");
 
-        log.info("Registrando ChatClient 'chatClientGemini' sobre Google GenAI (modelo: {}, con memoria de conversación)", modelo);
+        log.info("Registrando ChatModel resiliente 'geminiResilientChatModel' sobre Google GenAI (modelo: {})", modelo);
 
         GoogleGenAiChatOptions options = GoogleGenAiChatOptions.builder().model(modelo).build();
 
@@ -65,7 +51,7 @@ public class ChatClientConfig {
                 .defaultOptions(options)
                 .build();
 
-        ChatModel resilientGeminiModel = new ChatModel() {
+        return new ChatModel() {
             @Override
             public ChatResponse call(Prompt prompt) {
                 try {
@@ -87,11 +73,48 @@ public class ChatClientConfig {
                         });
             }
         };
+    }
 
-        return ChatClient.builder(resilientGeminiModel)
+    @Bean(name = "chatClientSimple")
+    public ChatClient chatClientSimple(
+            OllamaChatModel ollamaChatModel,
+            AsesorProperties asesor,
+            ChatMemory chatMemory
+    ) {
+        log.info("Registrando ChatClient 'chatClientSimple' sobre Ollama (con memoria de conversación)");
+        return ChatClient.builder(ollamaChatModel)
                 .defaultSystem(systemPromptAsesor(asesor))
                 .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
                 .build();
+    }
+
+    @Bean(name = "chatClientGemini")
+    @Profile("gemini")
+    public ChatClient chatClientGemini(
+            @Qualifier("geminiResilientChatModel") ChatModel geminiResilientChatModel,
+            AsesorProperties asesor,
+            ChatMemory chatMemory
+    ) {
+        log.info("Registrando ChatClient 'chatClientGemini' sobre Google GenAI (con memoria de conversación)");
+        return ChatClient.builder(geminiResilientChatModel)
+                .defaultSystem(systemPromptAsesor(asesor))
+                .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+                .build();
+    }
+
+    @Bean(name = "chatClientStatelessOllama")
+    public ChatClient chatClientStatelessOllama(OllamaChatModel ollamaChatModel) {
+        log.info("Registrando ChatClient stateless 'chatClientStatelessOllama' sobre Ollama");
+        return ChatClient.builder(ollamaChatModel).build();
+    }
+
+    @Bean(name = "chatClientStatelessGemini")
+    @Profile("gemini")
+    public ChatClient chatClientStatelessGemini(
+            @Qualifier("geminiResilientChatModel") ChatModel geminiResilientChatModel
+    ) {
+        log.info("Registrando ChatClient stateless 'chatClientStatelessGemini' sobre Google GenAI");
+        return ChatClient.builder(geminiResilientChatModel).build();
     }
 
     private String systemPromptAsesor(AsesorProperties asesor) {

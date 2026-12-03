@@ -3,6 +3,10 @@ spring:
     name: lamna
   profiles:
     active: local,gemini
+  http:
+    client:
+      connect-timeout: 5s
+      read-timeout: 30s
   ai:
     model:
       chat: ollama
@@ -18,7 +22,7 @@ logging:
     org.springframework.web: INFO
 
 lamna:
-  ollama-url: http://185.193.11.153:11434
+  ollama-url: ${OLLAMA_URL:http://185.193.11.153:11434}
   gemini-configured: false
   asesor:
     rol: asesor
@@ -85,7 +89,7 @@ spring:
   ai:
     google:
       genai:
-        api-key: ${Gemini_API_KEY:}
+        api-key: ${GEMINI_API_KEY:${Gemini_API_KEY:}}
         chat:
           options:
             model: gemini-2.5-flash

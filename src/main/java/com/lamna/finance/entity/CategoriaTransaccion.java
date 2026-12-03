@@ -2,9 +2,13 @@ package com.lamna.finance.entity;
 
 public enum CategoriaTransaccion {
     SUPERMERCADO,
+    RESTAURANTES,
     HOGAR,
-    OCIO,
     TRANSPORTE,
+    OCIO,
+    SALUD,
+    SUSCRIPCIONES,
+    ROPA,
     NOMINA,
     AHORRO,
     OTROS

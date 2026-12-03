@@ -4,6 +4,7 @@ import com.lamna.chat.dto.ChatRequestDTO;
 import com.lamna.chat.dto.ChatResponseDTO;
 import com.lamna.chat.dto.MensajeHistorialDTO;
 import com.lamna.chat.routing.ModelRouter;
+import com.lamna.chat.routing.ProveedorNoDisponibleException;
 import com.lamna.chat.routing.TaskType;
 import com.lamna.finance.dto.CuentaResponseDTO;
 import com.lamna.finance.service.CuentaService;
@@ -120,7 +121,14 @@ public class ChatController {
 
         log.debug("Iniciando stream SSE ({}) para {} en la conversación {}", modo, email, id);
 
-        ChatClient cliente = modelRouter.getCliente(modo);
+        final ChatClient cliente;
+        try {
+            cliente = modelRouter.getCliente(modo);
+        } catch (ProveedorNoDisponibleException ex) {
+            log.warn("Proveedor no disponible para el stream SSE ({}) de {}: {}", modo, email, ex.getMessage());
+            return Flux.just(" ⚠️ El proveedor de IA seleccionado no está disponible en este momento. Prueba con otro motor o inténtalo más tarde.");
+        }
+
         String resumenSaldos = resumenSaldos(email);
         String systemConContexto = asesorProperties.systemPrompts().get(PROMPT_ASESOR) + SUFIJO_CONTEXTO;
 
@@ -138,7 +146,7 @@ public class ChatController {
                         causa = causa.getCause();
                     }
                     log.error("Error durante el streaming SSE con el modo {}: {}", modo, causa.getMessage(), ex);
-                    return Flux.just(" ⚠️ Error al consultar el modelo (" + modo + "): " + causa.getMessage());
+                    return Flux.just(" ⚠️ El proveedor de IA seleccionado no está disponible en este momento. Inténtalo de nuevo más tarde o prueba con otro motor.");
                 });
     }
 

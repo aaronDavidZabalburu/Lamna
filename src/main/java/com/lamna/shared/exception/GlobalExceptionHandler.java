@@ -6,6 +6,7 @@ import com.lamna.finance.exception.SaldoInsuficienteException;
 import com.lamna.finance.exception.TransaccionNoEncontradaException;
 import com.lamna.finance.exception.UsuarioNoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import java.util.stream.Collectors;
 
@@ -87,6 +91,87 @@ public class GlobalExceptionHandler {
                 .path(request.getRequestURI())
                 .build();
 
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body);
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponseDTO> handleConstraintViolation(
+            ConstraintViolationException ex,
+            HttpServletRequest request
+    ) {
+        String mensajeValidacion = ex.getConstraintViolations().stream()
+                .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                .collect(Collectors.joining("; "));
+
+        if (mensajeValidacion.isBlank()) {
+            mensajeValidacion = "Parámetros de entrada no válidos";
+        }
+
+        log.warn("Error de validación de restricciones en {}: {}", request.getRequestURI(), mensajeValidacion);
+
+        ErrorResponseDTO body = ErrorResponseDTO.builder()
+                .status(HttpStatus.BAD_REQUEST.value())
+                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
+                .message(mensajeValidacion)
+                .path(request.getRequestURI())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponseDTO> handleHandlerMethodValidation(
+            HandlerMethodValidationException ex,
+            HttpServletRequest request
+    ) {
+        String mensajeValidacion = ex.getParameterValidationResults().stream()
+                .flatMap(result -> {
+                    String param = result.getMethodParameter().getParameterName();
+                    return result.getResolvableErrors().stream()
+                            .map(err -> (param != null ? param + ": " : "") + err.getDefaultMessage());
+                })
+                .collect(Collectors.joining("; "));
+
+        if (mensajeValidacion.isBlank()) {
+            mensajeValidacion = "Parámetros de entrada no válidos";
+        }
+
+        log.warn("Error de validación de parámetros en {}: {}", request.getRequestURI(), mensajeValidacion);
+
+        ErrorResponseDTO body = ErrorResponseDTO.builder()
+                .status(HttpStatus.BAD_REQUEST.value())
+                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
+                .message(mensajeValidacion)
+                .path(request.getRequestURI())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body);
+    }
+
+    @ExceptionHandler({ResourceAccessException.class, RestClientException.class})
+    public ResponseEntity<ErrorResponseDTO> handleRestClientException(
+            RestClientException ex,
+            HttpServletRequest request
+    ) {
+        HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
+
+        log.warn("Error de comunicación con proveedor externo en {}: {}", request.getRequestURI(), ex.getMessage());
+
+        ErrorResponseDTO body = ErrorResponseDTO.builder()
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message("El servicio de inteligencia artificial no está disponible temporalmente. Inténtalo de nuevo más tarde.")
+                .path(request.getRequestURI())
+                .build();
+
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body);
     }
 }
