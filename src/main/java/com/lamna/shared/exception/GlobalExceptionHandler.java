@@ -18,7 +18,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -146,6 +150,42 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.BAD_REQUEST.value())
                 .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
                 .message(mensajeValidacion)
+                .path(request.getRequestURI())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponseDTO> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request
+    ) {
+        String parametro = ex.getName();
+        Class<?> tipoEsperado = ex.getRequiredType();
+
+        String mensaje;
+        if (tipoEsperado != null && tipoEsperado.isEnum()) {
+            String valoresPermitidos = Arrays.stream(tipoEsperado.getEnumConstants())
+                    .map(Object::toString)
+                    .collect(Collectors.joining(", "));
+            mensaje = "Valor no válido para el parámetro '" + parametro + "'. Valores permitidos: " + valoresPermitidos;
+        } else if (tipoEsperado == LocalDate.class) {
+            mensaje = "Formato de fecha no válido para el parámetro '" + parametro + "'. Usa el formato ISO yyyy-MM-dd";
+        } else if (tipoEsperado == UUID.class) {
+            mensaje = "Formato de identificador UUID no válido para el parámetro '" + parametro + "'";
+        } else {
+            mensaje = "Valor no válido para el parámetro '" + parametro + "'";
+        }
+
+        log.warn("Error de tipo en el parámetro '{}' en {}: {}", parametro, request.getRequestURI(), ex.getMessage());
+
+        ErrorResponseDTO body = ErrorResponseDTO.builder()
+                .status(HttpStatus.BAD_REQUEST.value())
+                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
+                .message(mensaje)
                 .path(request.getRequestURI())
                 .build();
 

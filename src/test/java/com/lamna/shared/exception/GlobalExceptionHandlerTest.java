@@ -1,11 +1,17 @@
 package com.lamna.shared.exception;
 
+import com.lamna.finance.dto.PeriodoFiltro;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import java.time.LocalDate;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,5 +39,63 @@ class GlobalExceptionHandlerTest {
                 .doesNotContain("11434")
                 .doesNotContain("http://")
                 .doesNotContain("Connection refused");
+    }
+
+    @Test
+    void methodArgumentTypeMismatchEnEnumDebeDevolver400ConErrorResponseLimpio() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/finanzas/resumen");
+        MethodArgumentTypeMismatchException ex = new MethodArgumentTypeMismatchException(
+                "ANUAL",
+                PeriodoFiltro.class,
+                "periodo",
+                (MethodParameter) null,
+                new IllegalArgumentException("No enum constant PeriodoFiltro.ANUAL")
+        );
+
+        ResponseEntity<ErrorResponseDTO> response = handler.handleTypeMismatch(ex, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_JSON);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().status()).isEqualTo(400);
+        assertThat(response.getBody().error()).isEqualTo("Bad Request");
+        assertThat(response.getBody().path()).isEqualTo("/api/finanzas/resumen");
+        assertThat(response.getBody().message())
+                .contains("periodo")
+                .contains("DIA", "SEMANA", "MES")
+                .doesNotContain("com.lamna");
+    }
+
+    @Test
+    void methodArgumentTypeMismatchEnFechaYUuidDebeDevolver400ConErrorResponseLimpio() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/finanzas/resumen");
+
+        MethodArgumentTypeMismatchException exFecha = new MethodArgumentTypeMismatchException(
+                "2026-99-99",
+                LocalDate.class,
+                "fecha",
+                (MethodParameter) null,
+                new IllegalArgumentException("Invalid date")
+        );
+        ResponseEntity<ErrorResponseDTO> respFecha = handler.handleTypeMismatch(exFecha, request);
+
+        assertThat(respFecha.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respFecha.getBody()).isNotNull();
+        assertThat(respFecha.getBody().status()).isEqualTo(400);
+        assertThat(respFecha.getBody().message()).contains("fecha").contains("yyyy-MM-dd");
+
+        MethodArgumentTypeMismatchException exUuid = new MethodArgumentTypeMismatchException(
+                "no-es-uuid",
+                UUID.class,
+                "cuentaId",
+                (MethodParameter) null,
+                new IllegalArgumentException("Invalid UUID")
+        );
+        ResponseEntity<ErrorResponseDTO> respUuid = handler.handleTypeMismatch(exUuid, request);
+
+        assertThat(respUuid.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respUuid.getBody()).isNotNull();
+        assertThat(respUuid.getBody().status()).isEqualTo(400);
+        assertThat(respUuid.getBody().message()).contains("cuentaId").contains("UUID");
     }
 }

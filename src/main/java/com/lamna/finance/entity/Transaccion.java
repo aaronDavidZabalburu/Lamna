@@ -8,6 +8,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
@@ -23,7 +24,13 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "transacciones")
+@Table(
+        name = "transacciones",
+        indexes = {
+                @Index(name = "idx_transaccion_cuenta_fecha", columnList = "cuenta_id, fecha"),
+                @Index(name = "idx_transaccion_categoria", columnList = "categoria")
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor

@@ -13,6 +13,7 @@ import com.lamna.finance.repository.CuentaRepository;
 import com.lamna.finance.repository.TransaccionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -96,6 +97,14 @@ public class TransaccionService {
     public List<TransaccionResponseDTO> listarPorCuenta(UUID cuentaId) {
         log.debug("Listando transacciones de la cuenta {} ordenadas por fecha descendente", cuentaId);
         return transaccionRepository.findByCuentaIdOrderByFechaDesc(cuentaId).stream()
+                .map(transaccionMapper::toResponseDTO)
+                .toList();
+    }
+
+    public List<TransaccionResponseDTO> listarRecientesPorUsuario(UUID usuarioId, Pageable pageable) {
+        log.debug("Listando transacciones recientes del usuario {} (página={}, tamaño={})",
+                usuarioId, pageable.getPageNumber(), pageable.getPageSize());
+        return transaccionRepository.findRecientesByUsuarioId(usuarioId, pageable).stream()
                 .map(transaccionMapper::toResponseDTO)
                 .toList();
     }

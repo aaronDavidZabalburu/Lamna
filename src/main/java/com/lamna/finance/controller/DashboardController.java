@@ -16,6 +16,7 @@ import com.lamna.shared.exception.LamnaException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Controller;
@@ -27,7 +28,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
-import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -55,11 +55,10 @@ public class DashboardController {
 
         List<CuentaResponseDTO> cuentas = cuentaService.listarCuentasPorUsuario(usuario.getId());
 
-        List<TransaccionResponseDTO> transacciones = cuentas.stream()
-                .flatMap(cuenta -> transaccionService.listarPorCuenta(cuenta.id()).stream())
-                .sorted(Comparator.comparing(TransaccionResponseDTO::fecha).reversed())
-                .limit(MAX_TRANSACCIONES_RECIENTES)
-                .toList();
+        List<TransaccionResponseDTO> transacciones = transaccionService.listarRecientesPorUsuario(
+                usuario.getId(),
+                PageRequest.of(0, MAX_TRANSACCIONES_RECIENTES)
+        );
 
         BigDecimal saldoTotal = cuentas.stream()
                 .map(CuentaResponseDTO::saldo)
