@@ -200,6 +200,8 @@ body {
 
 /* Top Pill Navigation compacta (52px en escritorio) */
 .top-pill-nav {
+    position: relative;
+    z-index: 50;
     min-height: 52px;
     background-color: var(--md-nav-bg);
     backdrop-filter: blur(16px);
@@ -596,7 +598,7 @@ dialog.lamna-dialog.lamna-dialog-wide {
     position: absolute;
     top: calc(100% + 8px);
     left: 0;
-    z-index: 45;
+    z-index: 60;
     width: min(312px, calc(100vw - 2.5rem));
     padding: 8px;
     border-radius: 16px;
@@ -1701,7 +1703,7 @@ span.flatpickr-weekday {
     position: absolute;
     top: calc(100% + 10px);
     right: 0;
-    z-index: 50;
+    z-index: 60;
     width: min(320px, calc(100vw - 1.5rem));
     padding: 14px;
     border-radius: 18px;

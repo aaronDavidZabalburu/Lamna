@@ -73,8 +73,8 @@
     <div id="toast-container" popover="manual" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
     <!-- Barra superior compacta en píldora (52px) -->
-    <header class="sticky top-2.5 z-30 mx-auto max-w-7xl px-3 sm:px-5">
-        <nav class="top-pill-nav px-3 py-1.5 sm:px-3.5" aria-label="Navegación principal y filtros de periodo">
+    <header class="sticky top-2.5 z-50 mx-auto max-w-7xl px-3 sm:px-5">
+        <nav class="top-pill-nav relative z-50 px-3 py-1.5 sm:px-3.5" aria-label="Navegación principal y filtros de periodo">
             <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
 
                 <div class="flex items-center justify-between gap-2 lg:contents">
@@ -100,7 +100,7 @@
                                 <span id="notif-badge-dot" class="notif-badge-dot hidden" aria-hidden="true"></span>
                             </button>
 
-                            <div id="popover-notificaciones" class="notif-popover hidden" role="dialog" aria-label="Recordatorio nocturno diario">
+                            <div id="popover-notificaciones" class="notif-popover z-[60] hidden" role="dialog" aria-label="Recordatorio nocturno diario">
                                 <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-outline-variant">
                                     <div class="flex items-center gap-2 min-w-0">
                                         <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
@@ -221,7 +221,7 @@
         </nav>
 
         <!-- Selector principal de vista con indicador deslizante (Resumen | Movimientos) -->
-        <div class="mt-2.5 flex items-center justify-center">
+        <div class="relative z-20 mt-2.5 flex items-center justify-center">
             <div id="segmented-vista" class="segmented-control shadow-sm" role="tablist" aria-label="Vista principal del panel">
                 <span class="segmented-indicator" aria-hidden="true"></span>
                 <button type="button" id="tab-vista-resumen" role="tab"
@@ -631,7 +631,7 @@
                                 <span class="material-symbols-rounded icon-xs opacity-70">expand_more</span>
                             </button>
 
-                            <div id="popover-categorias" class="category-popover hidden" role="dialog" aria-label="Filtrar por categoría">
+                            <div id="popover-categorias" class="category-popover z-[60] hidden" role="dialog" aria-label="Filtrar por categoría">
                                 <button type="button"
                                         class="popover-cat-item is-active mb-1 border-b border-outline-variant pb-2"
                                         data-filtro-categoria=""
@@ -1376,12 +1376,12 @@
 
     <!-- Panel lateral del Asesor Financiero IA (Offcanvas sin onclick inline) -->
     <div id="chat-overlay"
-         class="hidden fixed inset-0 z-40 transition-opacity"
+         class="hidden fixed inset-0 z-[65] transition-opacity"
          style="background-color: var(--md-scrim); backdrop-filter: blur(4px);"></div>
 
     <aside id="panel-asesor"
            aria-label="Asesor Financiero IA"
-           class="fixed inset-y-0 right-0 z-50 flex w-full sm:w-[27rem] translate-x-full flex-col bg-surface-container border-l border-outline-variant transition-transform duration-300">
+           class="fixed inset-y-0 right-0 z-[70] flex w-full sm:w-[27rem] translate-x-full flex-col bg-surface-container border-l border-outline-variant transition-transform duration-300">
 
         <header class="flex items-center justify-between gap-3 border-b border-outline-variant px-4 py-3">
             <div class="flex items-center gap-2.5 min-w-0">
