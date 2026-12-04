@@ -71,4 +71,33 @@ class ModelRouterTest {
         assertThatThrownBy(() -> router.getClientesConFallback(TaskType.ASESOR_FINANCIERO))
                 .isInstanceOf(ProveedorNoDisponibleException.class);
     }
+
+    @Test
+    void getClienteParaAnalizarDocumentoDebeUsarGeminiStateless() {
+        ModelRouter router = new ModelRouter(
+                chatClientSimple,
+                Optional.of(chatClientGemini),
+                chatClientStatelessOllama,
+                Optional.of(chatClientStatelessGemini)
+        );
+        router.registrarClientes();
+
+        assertThat(router.getCliente(TaskType.ANALIZAR_DOCUMENTO)).isSameAs(chatClientStatelessGemini);
+        assertThat(router.getClientesConFallback(TaskType.ANALIZAR_DOCUMENTO))
+                .containsExactly(chatClientStatelessGemini);
+    }
+
+    @Test
+    void getClienteParaAnalizarDocumentoSinGeminiDebeLanzarProveedorNoDisponible() {
+        ModelRouter router = new ModelRouter(
+                chatClientSimple,
+                Optional.empty(),
+                chatClientStatelessOllama,
+                Optional.empty()
+        );
+        router.registrarClientes();
+
+        assertThatThrownBy(() -> router.getCliente(TaskType.ANALIZAR_DOCUMENTO))
+                .isInstanceOf(ProveedorNoDisponibleException.class);
+    }
 }

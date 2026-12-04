@@ -163,12 +163,18 @@ const kpiValoresPrevios = {
 };
 
 let transaccionesPeriodoActual = [];
+let cuentasActuales = [];
+let firmaCuentasActual = null;
+let hayCuentasConjuntas = Boolean(document.querySelector('[data-cuenta-tipo="CONJUNTA"]'));
 let resumenAbortController = null;
 let flatpickrInstancia = null;
 
-// Callbacks de apertura de modales de transacción (conectados al inicializar modales)
+// Callbacks de apertura de modales (conectados al inicializar modales)
 let abrirModalEditarTransaccion = () => {};
 let abrirModalEliminarTransaccion = () => {};
+let abrirModalEliminarCuenta = () => {};
+let abrirModalSalirCuenta = () => {};
+let abrirModalConExtraccion = () => {};
 
 // =========================================================================
 // Referencias DOM
@@ -196,9 +202,31 @@ const heroPeriodoRango = document.getElementById('hero-periodo-rango');
 const heroFiltroCuentaBadge = document.getElementById('hero-filtro-cuenta-badge');
 const heroFiltroCuentaNombre = document.getElementById('hero-filtro-cuenta-nombre');
 
-const cuentasCards = Array.from(document.querySelectorAll('[data-cuenta-id]'));
+const listaCuentasEl = document.getElementById('lista-cuentas');
+const cuentasVacioEl = document.getElementById('cuentas-vacio');
+const cuentasSyncIndicador = document.getElementById('cuentas-sync-indicador');
 const cuentasContador = document.getElementById('cuentas-contador');
 const cuentasFiltroEstado = document.getElementById('cuentas-filtro-estado');
+
+function obtenerTarjetasCuenta() {
+    return listaCuentasEl ? Array.from(listaCuentasEl.querySelectorAll('[data-cuenta-id]')) : [];
+}
+
+function obtenerCuentasActuales() {
+    if (cuentasActuales.length > 0) {
+        return cuentasActuales;
+    }
+    const select = document.getElementById('transaccion-cuenta');
+    if (select) {
+        return Array.from(select.options)
+            .filter((opt) => opt.value)
+            .map((opt) => ({ id: opt.value, nombre: opt.textContent || 'Cuenta' }));
+    }
+    return obtenerTarjetasCuenta().map((card) => ({
+        id: card.dataset.cuentaId,
+        nombre: card.dataset.cuentaNombre || 'Cuenta'
+    }));
+}
 
 const pulsoLider = document.getElementById('pulso-lider');
 const pulsoBarra = document.getElementById('pulso-barra');
@@ -775,7 +803,7 @@ function sincronizarControlesFiltro(inmediato = false) {
     actualizarIndicadorDeslizante(segmentedPeriodo, inmediato);
 
     let nombreCuentaActiva = null;
-    cuentasCards.forEach((card) => {
+    obtenerTarjetasCuenta().forEach((card) => {
         const activo = Boolean(estado.cuentaId && card.dataset.cuentaId === estado.cuentaId);
         card.classList.toggle('is-active', activo);
         card.setAttribute('aria-pressed', String(activo));
@@ -1083,24 +1111,167 @@ function alternarFiltroCategoria(categoria) {
     cargarResumenFinanciero();
 }
 
-async function refrescarCuentasEnVivo() {
+async function copiarTextoPortapapeles(texto) {
+    if (!texto) {
+        return false;
+    }
     try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(texto);
+            return true;
+        }
+    } catch (_) {
+        // Fallback manual si el contexto no permite Clipboard API
+    }
+    try {
+        const area = document.createElement('textarea');
+        area.value = texto;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand('copy');
+        area.remove();
+        return ok;
+    } catch (_) {
+        return false;
+    }
+}
+
+function crearHtmlTarjetaCuenta(c) {
+    const idEsc = escapeHtml(c.id);
+    const nombreEsc = escapeHtml(c.nombre);
+    const tipoStr = String(c.tipo || 'PERSONAL');
+    const esConjunta = tipoStr === 'CONJUNTA';
+    const saldoFmt = FORMATEADOR_NUM.format(Number(c.saldo) || 0);
+    const activo = Boolean(estado.cuentaId && String(c.id) === String(estado.cuentaId));
+    const botonAccion = c.esPropietario
+        ? '<button type="button" class="btn-eliminar-cuenta"'
+            + ' data-eliminar-cuenta-id="' + idEsc + '"'
+            + ' data-eliminar-cuenta-nombre="' + nombreEsc + '"'
+            + ' aria-label="Eliminar cuenta ' + nombreEsc + '"'
+            + ' title="Eliminar cuenta">'
+            + '<span class="material-symbols-rounded icon-sm">delete_outline</span>'
+            + '</button>'
+        : '<button type="button" class="btn-eliminar-cuenta btn-salir-cuenta"'
+            + ' data-salir-cuenta-id="' + idEsc + '"'
+            + ' data-salir-cuenta-nombre="' + nombreEsc + '"'
+            + ' aria-label="Salir de la cuenta ' + nombreEsc + '"'
+            + ' title="Salir de la cuenta conjunta">'
+            + '<span class="material-symbols-rounded icon-sm">logout</span>'
+            + '</button>';
+
+    let filaConjunta = '';
+    if (c.codigoInvitacion) {
+        const codigoEsc = escapeHtml(c.codigoInvitacion);
+        const participantes = Array.isArray(c.participantes) && c.participantes.length > 0
+            ? '<span class="joint-participants">'
+                + '<span class="material-symbols-rounded icon-xs">groups</span>'
+                + '<span class="truncate">' + escapeHtml(c.participantes.join(', ')) + '</span>'
+                + '</span>'
+            : '';
+        filaConjunta =
+            '<div class="account-joint-row">'
+            + '<button type="button" class="joint-code-badge"'
+            + ' data-copiar-codigo="' + codigoEsc + '"'
+            + ' aria-label="Copiar código ' + codigoEsc + '"'
+            + ' title="Copiar código de invitación">'
+            + '<span class="material-symbols-rounded icon-xs">key</span>'
+            + '<span class="tabular-nums">' + codigoEsc + '</span>'
+            + '<span class="material-symbols-rounded icon-xs joint-code-copy">content_copy</span>'
+            + '</button>'
+            + participantes
+            + '</div>';
+    }
+
+    return '<div role="button" tabindex="0"'
+        + ' class="account-wallet-card' + (activo ? ' is-active' : '') + '"'
+        + ' data-cuenta-id="' + idEsc + '"'
+        + ' data-cuenta-nombre="' + nombreEsc + '"'
+        + ' data-cuenta-tipo="' + escapeHtml(tipoStr) + '"'
+        + ' aria-pressed="' + String(activo) + '">'
+        + '<div class="flex items-center justify-between gap-2.5">'
+        + '<div class="flex items-center gap-2.5 min-w-0">'
+        + '<span class="account-icon-wrap inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-container border border-outline-variant text-on-surface">'
+        + '<span class="material-symbols-rounded icon-sm">' + (esConjunta ? 'group' : 'person') + '</span>'
+        + '</span>'
+        + '<div class="min-w-0">'
+        + '<p class="truncate text-xs font-semibold text-on-surface">' + nombreEsc + '</p>'
+        + '<p class="text-[11px] text-on-surface-variant">' + escapeHtml(tipoStr) + '</p>'
+        + '</div>'
+        + '</div>'
+        + '<div class="flex items-center gap-1.5 shrink-0">'
+        + '<p class="text-sm font-bold tracking-tight tabular-nums text-on-surface" data-cuenta-saldo>'
+        + saldoFmt + ' €</p>'
+        + botonAccion
+        + '</div>'
+        + '</div>'
+        + filaConjunta
+        + '</div>';
+}
+
+function sincronizarSelectCuentas(cuentas) {
+    const selectCuenta = document.getElementById('transaccion-cuenta');
+    if (selectCuenta) {
+        const valorPrevio = selectCuenta.value;
+        selectCuenta.innerHTML = cuentas.map((c) => (
+            '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.nombre) + '</option>'
+        )).join('');
+        if (valorPrevio && cuentas.some((c) => String(c.id) === String(valorPrevio))) {
+            selectCuenta.value = valorPrevio;
+        }
+    }
+    const sinCuentas = cuentas.length === 0;
+    document.querySelectorAll('[data-abrir-transaccion]').forEach((btn) => {
+        btn.disabled = sinCuentas;
+    });
+}
+
+function calcularFirmaCuentas(cuentas) {
+    return cuentas.map((c) => [
+        c.id,
+        c.nombre,
+        c.tipo,
+        Number(c.saldo || 0).toFixed(2),
+        c.codigoInvitacion || '',
+        c.esPropietario ? '1' : '0',
+        Array.isArray(c.participantes) ? c.participantes.join('|') : ''
+    ].join(':')).join(';');
+}
+
+async function refrescarCuentasEnVivo(opciones = {}) {
+    const { silencioso = false } = opciones;
+    try {
+        if (cuentasSyncIndicador && !silencioso) {
+            cuentasSyncIndicador.classList.remove('hidden');
+        }
         const response = await fetch('/api/finanzas/cuentas', {
             headers: { Accept: 'application/json' }
         });
         if (!response.ok) {
-            return;
+            return { cambioDetectado: false, cuentas: cuentasActuales };
         }
         const cuentas = await response.json();
         if (!Array.isArray(cuentas)) {
-            return;
+            return { cambioDetectado: false, cuentas: cuentasActuales };
+        }
+
+        const nuevaFirma = calcularFirmaCuentas(cuentas);
+        const cambioDetectado = firmaCuentasActual !== null && nuevaFirma !== firmaCuentasActual;
+        firmaCuentasActual = nuevaFirma;
+        cuentasActuales = cuentas;
+        hayCuentasConjuntas = cuentas.some((c) => c.tipo === 'CONJUNTA');
+
+        if (cuentasSyncIndicador) {
+            cuentasSyncIndicador.classList.toggle('hidden', !hayCuentasConjuntas);
         }
 
         const saldoTotal = cuentas.reduce((acc, c) => acc + (Number(c.saldo) || 0), 0);
         if (kpiSaldoTotal) {
             animarImporte(kpiSaldoTotal, saldoTotal, {
                 startVal: kpiValoresPrevios.saldoTotal,
-                duration: 0.55
+                duration: silencioso ? 0.35 : 0.55
             });
             kpiValoresPrevios.saldoTotal = saldoTotal;
             kpiSaldoTotal.dataset.valor = String(saldoTotal);
@@ -1110,20 +1281,59 @@ async function refrescarCuentasEnVivo() {
             cuentasContador.textContent = String(cuentas.length);
         }
 
-        const porId = new Map(cuentas.map((c) => [String(c.id), c]));
-        cuentasCards.forEach((card) => {
-            const cuenta = porId.get(String(card.dataset.cuentaId));
-            if (!cuenta) {
-                return;
+        if (cuentasVacioEl && listaCuentasEl) {
+            const vacio = cuentas.length === 0;
+            cuentasVacioEl.classList.toggle('hidden', !vacio);
+            listaCuentasEl.classList.toggle('hidden', vacio);
+            if (!vacio) {
+                listaCuentasEl.innerHTML = cuentas.map(crearHtmlTarjetaCuenta).join('');
+            } else {
+                listaCuentasEl.innerHTML = '';
             }
-            const saldoEl = card.querySelector('[data-cuenta-saldo]');
-            if (saldoEl) {
-                saldoEl.textContent = FORMATEADOR_NUM.format(Number(cuenta.saldo) || 0) + ' €';
-            }
-        });
+        }
+
+        sincronizarSelectCuentas(cuentas);
+
+        if (estado.cuentaId && !cuentas.some((c) => String(c.id) === String(estado.cuentaId))) {
+            estado.cuentaId = null;
+        }
+        sincronizarControlesFiltro(true);
+
+        return { cambioDetectado, cuentas };
     } catch (_) {
-        // Fallback silencioso si falla el refresco de cuentas
+        return { cambioDetectado: false, cuentas: cuentasActuales };
     }
+}
+
+function inicializarSincronizacionCuentasConjuntas() {
+    let ultimoSyncMs = 0;
+
+    async function sincronizarSiProcede() {
+        if (!hayCuentasConjuntas || document.hidden) {
+            return;
+        }
+        if (document.querySelector('dialog[open]')) {
+            return;
+        }
+        const ahora = Date.now();
+        if (ahora - ultimoSyncMs < 5000) {
+            return;
+        }
+        ultimoSyncMs = ahora;
+
+        const { cambioDetectado } = await refrescarCuentasEnVivo({ silencioso: true });
+        if (cambioDetectado) {
+            cargarResumenFinanciero();
+        }
+    }
+
+    window.setInterval(sincronizarSiProcede, 15000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            sincronizarSiProcede();
+        }
+    });
+    window.addEventListener('focus', sincronizarSiProcede);
 }
 
 async function cargarResumenFinanciero() {
@@ -1212,9 +1422,9 @@ function inicializarEventosFiltros() {
         });
     });
 
-    cuentasCards.forEach((card) => {
-        const alternarCuenta = () => {
-            const cuentaId = card.dataset.cuentaId;
+    if (listaCuentasEl) {
+        const alternarCuenta = (card) => {
+            const cuentaId = card ? card.dataset.cuentaId : null;
             if (!cuentaId) {
                 return;
             }
@@ -1223,23 +1433,56 @@ function inicializarEventosFiltros() {
             cargarResumenFinanciero();
         };
 
-        card.addEventListener('click', (e) => {
-            if (e.target.closest('.btn-eliminar-cuenta')) {
+        listaCuentasEl.addEventListener('click', async (e) => {
+            const btnCopiar = e.target.closest('[data-copiar-codigo]');
+            if (btnCopiar) {
+                e.stopPropagation();
+                const codigo = btnCopiar.dataset.copiarCodigo;
+                const copiado = await copiarTextoPortapapeles(codigo);
+                mostrarToast(
+                    copiado
+                        ? 'Código ' + codigo + ' copiado al portapapeles.'
+                        : 'No se pudo copiar el código automáticamente.',
+                    copiado ? 'success' : 'error',
+                    3000
+                );
                 return;
             }
-            alternarCuenta();
-        });
 
-        card.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                if (e.target.closest('.btn-eliminar-cuenta')) {
-                    return;
-                }
-                e.preventDefault();
-                alternarCuenta();
+            const btnEliminar = e.target.closest('[data-eliminar-cuenta-id]');
+            if (btnEliminar) {
+                e.stopPropagation();
+                abrirModalEliminarCuenta(btnEliminar.dataset.eliminarCuentaId, btnEliminar.dataset.eliminarCuentaNombre);
+                return;
+            }
+
+            const btnSalir = e.target.closest('[data-salir-cuenta-id]');
+            if (btnSalir) {
+                e.stopPropagation();
+                abrirModalSalirCuenta(btnSalir.dataset.salirCuentaId, btnSalir.dataset.salirCuentaNombre);
+                return;
+            }
+
+            const card = e.target.closest('[data-cuenta-id]');
+            if (card) {
+                alternarCuenta(card);
             }
         });
-    });
+
+        listaCuentasEl.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') {
+                return;
+            }
+            if (e.target.closest('button')) {
+                return;
+            }
+            const card = e.target.closest('[data-cuenta-id]');
+            if (card) {
+                e.preventDefault();
+                alternarCuenta(card);
+            }
+        });
+    }
 
     botonesFiltroTipo.forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1324,8 +1567,18 @@ function inicializarModalesYCategorizacionIA() {
     const btnConfirmarEliminarTx = document.getElementById('btn-confirmar-eliminar-tx');
 
     const btnNuevaCuenta = document.getElementById('btn-nueva-cuenta');
-    const botonesEliminarCuenta = Array.from(document.querySelectorAll('[data-eliminar-cuenta-id]'));
     const botonesAbrirTransaccion = Array.from(document.querySelectorAll('[data-abrir-transaccion]'));
+
+    const modalUnirseCuenta = document.getElementById('modal-unirse-cuenta');
+    const formUnirseCuenta = document.getElementById('form-unirse-cuenta');
+    const inputUnirseCodigo = document.getElementById('unirse-codigo');
+    const labelUnirseError = document.getElementById('unirse-error');
+    const btnConfirmarUnirse = document.getElementById('btn-confirmar-unirse');
+    const botonesAbrirUnirse = Array.from(document.querySelectorAll('[data-abrir-unirse-cuenta]'));
+
+    const modalSalirCuenta = document.getElementById('modal-salir-cuenta');
+    const labelSalirCuentaNombre = document.getElementById('salir-cuenta-nombre');
+    const btnConfirmarSalirCuenta = document.getElementById('btn-confirmar-salir-cuenta');
 
     const inputTipo = document.getElementById('transaccion-tipo');
     const selectCuenta = document.getElementById('transaccion-cuenta');
@@ -1367,6 +1620,7 @@ function inicializarModalesYCategorizacionIA() {
     let transaccionEditandoId = null;
     let fechaOriginalEdicion = null;
     let transaccionEliminando = null;
+    let cuentaSaliendoId = null;
     let enviandoTransaccion = false;
     let cancelarOndaActiva = null;
     let confirmacionCloseTimer = null;
@@ -1389,25 +1643,160 @@ function inicializarModalesYCategorizacionIA() {
         btnNuevaCuenta.addEventListener('click', () => modalCuenta.showModal());
     }
 
-    // Modal de eliminación segura de cuenta (stopPropagation para no filtrar cuenta)
-    botonesEliminarCuenta.forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (!modalEliminarCuenta || !formEliminarCuenta) {
+    // Modal de eliminación segura de cuenta (conectado por delegación desde #lista-cuentas)
+    abrirModalEliminarCuenta = (id, nombre) => {
+        if (!modalEliminarCuenta || !formEliminarCuenta || !id) {
+            return;
+        }
+        formEliminarCuenta.setAttribute('action', '/cuentas/' + encodeURIComponent(id) + '/eliminar');
+        if (labelEliminarCuentaNombre) {
+            labelEliminarCuentaNombre.textContent = nombre || 'esta cuenta';
+        }
+        modalEliminarCuenta.showModal();
+    };
+
+    // Modal para salir de una cuenta conjunta (solo miembros invitados)
+    abrirModalSalirCuenta = (id, nombre) => {
+        if (!modalSalirCuenta || !id) {
+            return;
+        }
+        cuentaSaliendoId = id;
+        if (labelSalirCuentaNombre) {
+            labelSalirCuentaNombre.textContent = nombre || 'esta cuenta';
+        }
+        modalSalirCuenta.showModal();
+    };
+
+    if (btnConfirmarSalirCuenta && modalSalirCuenta) {
+        btnConfirmarSalirCuenta.addEventListener('click', async () => {
+            if (!cuentaSaliendoId) {
                 return;
             }
-            const id = btn.dataset.eliminarCuentaId;
-            const nombre = btn.dataset.eliminarCuentaNombre || 'esta cuenta';
-            if (!id) {
+            const idObjetivo = cuentaSaliendoId;
+            btnConfirmarSalirCuenta.disabled = true;
+            try {
+                const response = await fetch('/api/finanzas/cuentas/' + encodeURIComponent(idObjetivo) + '/salir', {
+                    method: 'POST',
+                    headers: obtenerCabecerasCsrf({ Accept: 'application/json' })
+                });
+                if (!response.ok) {
+                    let msg = 'No se pudo salir de la cuenta conjunta.';
+                    try {
+                        const err = await response.json();
+                        if (err && err.message) msg = err.message;
+                    } catch (_) { /* ignorar */ }
+                    mostrarToast(msg, 'error', 4500);
+                    return;
+                }
+                if (estado.cuentaId === idObjetivo) {
+                    estado.cuentaId = null;
+                }
+                modalSalirCuenta.close();
+                cuentaSaliendoId = null;
+                await refrescarCuentasEnVivo();
+                cargarResumenFinanciero();
+                mostrarToast('Has salido de la cuenta conjunta.', 'info', 3500);
+            } catch (_) {
+                mostrarToast('Error de conexión al salir de la cuenta conjunta.', 'error', 4500);
+            } finally {
+                btnConfirmarSalirCuenta.disabled = false;
+            }
+        });
+    }
+
+    // Modal para unirse a una cuenta conjunta con código LMN-XXXXXX
+    botonesAbrirUnirse.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (!modalUnirseCuenta) {
                 return;
             }
-            formEliminarCuenta.setAttribute('action', '/cuentas/' + encodeURIComponent(id) + '/eliminar');
-            if (labelEliminarCuentaNombre) {
-                labelEliminarCuentaNombre.textContent = nombre;
+            if (inputUnirseCodigo) {
+                inputUnirseCodigo.value = '';
             }
-            modalEliminarCuenta.showModal();
+            if (labelUnirseError) {
+                labelUnirseError.textContent = '';
+                labelUnirseError.classList.add('hidden');
+            }
+            modalUnirseCuenta.showModal();
+            if (inputUnirseCodigo) {
+                inputUnirseCodigo.focus();
+            }
         });
     });
+
+    if (formUnirseCuenta && modalUnirseCuenta) {
+        formUnirseCuenta.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const codigo = inputUnirseCodigo ? inputUnirseCodigo.value.trim() : '';
+            if (!codigo) {
+                if (labelUnirseError) {
+                    labelUnirseError.textContent = 'Introduce un código de invitación (ej. LMN-8F3K2P).';
+                    labelUnirseError.classList.remove('hidden');
+                }
+                return;
+            }
+            if (labelUnirseError) {
+                labelUnirseError.textContent = '';
+                labelUnirseError.classList.add('hidden');
+            }
+            if (btnConfirmarUnirse) btnConfirmarUnirse.disabled = true;
+
+            try {
+                const response = await fetch('/api/finanzas/cuentas/unirse', {
+                    method: 'POST',
+                    headers: obtenerCabecerasCsrf({
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json'
+                    }),
+                    body: JSON.stringify({ codigo })
+                });
+
+                if (!response.ok) {
+                    let msg = 'No se pudo vincular la cuenta conjunta.';
+                    try {
+                        const err = await response.json();
+                        if (err && err.message) msg = err.message;
+                    } catch (_) { /* ignorar */ }
+                    if (labelUnirseError) {
+                        labelUnirseError.textContent = msg;
+                        labelUnirseError.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                const cuentaUnida = await response.json();
+                const cerrarYRefrescar = async () => {
+                    if (modalUnirseCuenta.open) {
+                        modalUnirseCuenta.close();
+                    }
+                    await refrescarCuentasEnVivo();
+                    cargarResumenFinanciero();
+                    mostrarToast(
+                        'Te has unido a la cuenta conjunta «' + (cuentaUnida.nombre || 'Conjunta') + '».',
+                        'success',
+                        4000
+                    );
+                };
+
+                try {
+                    triggerDistortionWave({
+                        container: modalUnirseCuenta,
+                        originButton: btnConfirmarUnirse,
+                        onComplete: () => { cerrarYRefrescar(); }
+                    });
+                } catch (_) {
+                    await cerrarYRefrescar();
+                }
+            } catch (_) {
+                if (labelUnirseError) {
+                    labelUnirseError.textContent = 'Error de conexión al vincular la cuenta.';
+                    labelUnirseError.classList.remove('hidden');
+                }
+            } finally {
+                if (btnConfirmarUnirse) btnConfirmarUnirse.disabled = false;
+            }
+        });
+    }
 
     function seleccionarTipoModal(tipo) {
         const valor = (tipo === 'INGRESO') ? 'INGRESO' : 'GASTO';
@@ -1956,6 +2345,34 @@ function inicializarModalesYCategorizacionIA() {
         });
     });
 
+    // Apertura precargada desde la tarjeta de validación de factura/documento IA
+    abrirModalConExtraccion = (datos, cuentaId) => {
+        if (!modalTransaccion || !datos) {
+            return;
+        }
+        const hoyISO = formatearFechaISO(new Date());
+        abrirModalNuevaTransaccion(datos.tipo || 'GASTO', false);
+        if (inputConcepto && datos.concepto) {
+            inputConcepto.value = String(datos.concepto);
+        }
+        if (inputImporte && datos.importe != null && datos.importe !== '') {
+            inputImporte.value = String(datos.importe);
+        }
+        if (inputFecha && datos.fecha) {
+            inputFecha.value = datos.fecha <= hoyISO ? datos.fecha : hoyISO;
+            actualizarAvisoFechaModal();
+        }
+        if (datos.categoria) {
+            seleccionarCategoriaModal(datos.categoria, true);
+        }
+        if (selectCuenta && cuentaId) {
+            const existe = Array.from(selectCuenta.options).some((opt) => opt.value === String(cuentaId));
+            if (existe) {
+                selectCuenta.value = String(cuentaId);
+            }
+        }
+    };
+
     // Apertura en modo EDICIÓN desde botón de fila
     abrirModalEditarTransaccion = (tx) => {
         if (!modalTransaccion || !tx) {
@@ -2404,29 +2821,106 @@ function inicializarModalesYCategorizacionIA() {
 }
 
 // =========================================================================
-// 9. Panel lateral Asesor Financiero IA (SSE + CSRF DELETE)
+// 9. Panel lateral Asesor Financiero IA (Historial Gemini + Markdown + Facturas)
 // =========================================================================
+function renderizarMarkdownSeguro(texto) {
+    const raw = texto == null ? '' : String(texto);
+    try {
+        if (window.marked && typeof window.marked.parse === 'function') {
+            const html = window.marked.parse(raw, { breaks: true, gfm: true });
+            if (window.DOMPurify && typeof window.DOMPurify.sanitize === 'function') {
+                return window.DOMPurify.sanitize(html);
+            }
+        }
+    } catch (_) {
+        // Fallback seguro a texto escapado si falla la librería CDN
+    }
+    return escapeHtml(raw).replace(/\r?\n/g, '<br>');
+}
+
+function formatearTamanoArchivo(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+    return (n / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function formatearFechaCortaConv(isoDateTime) {
+    if (!isoDateTime) return '';
+    try {
+        const d = new Date(isoDateTime);
+        if (Number.isNaN(d.getTime())) return '';
+        const dia = String(d.getDate()).padStart(2, '0');
+        const mes = MESES_CORTOS[d.getMonth()] || '';
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return dia + ' ' + mes + ' · ' + hh + ':' + mm;
+    } catch (_) {
+        return '';
+    }
+}
+
 function inicializarAsesorIA() {
     const panelAsesor = document.getElementById('panel-asesor');
     const chatOverlay = document.getElementById('chat-overlay');
     const btnAsesor = document.getElementById('btn-asesor');
     const btnCerrar = document.getElementById('btn-cerrar-asesor');
     const btnLimpiar = document.getElementById('btn-limpiar-historial');
+
+    const tabChatActivo = document.getElementById('tab-chat-activo');
+    const tabChatHistorial = document.getElementById('tab-chat-historial');
+    const chatHistorialCount = document.getElementById('chat-historial-count');
+    const btnNuevaConversacion = document.getElementById('btn-nueva-conversacion');
+    const vistaHistorial = document.getElementById('vista-asesor-historial');
+    const listaConversaciones = document.getElementById('lista-conversaciones');
+    const conversacionesVacio = document.getElementById('conversaciones-vacio');
+
     const chatHistory = document.getElementById('chat-history');
     const chatThinking = document.getElementById('chat-thinking');
+    const chatThinkingTexto = document.getElementById('chat-thinking-texto');
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
     const chatSubmit = document.getElementById('chat-submit');
     const chatModo = document.getElementById('chat-modo');
+
+    const btnAdjuntar = document.getElementById('btn-adjuntar-archivo');
+    const inputArchivo = document.getElementById('chat-archivo-input');
+    const previewArchivo = document.getElementById('chat-archivo-preview');
+    const previewIcono = document.getElementById('chat-archivo-icono');
+    const previewNombre = document.getElementById('chat-archivo-nombre');
+    const previewMeta = document.getElementById('chat-archivo-meta');
+    const btnQuitarArchivo = document.getElementById('btn-quitar-archivo');
 
     if (!panelAsesor || !chatForm || !chatHistory) {
         return;
     }
 
     const STORAGE_KEY = 'lamna_conversation_id';
+    const TIPOS_ADJUNTO_OK = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+    const MAX_BYTES_ADJUNTO = 10 * 1024 * 1024;
+
     let currentConversationId = sessionStorage.getItem(STORAGE_KEY) || generarUUID();
     sessionStorage.setItem(STORAGE_KEY, currentConversationId);
     let activeEventSource = null;
+    let archivoPendiente = null;
+    let conversacionesCache = [];
+
+    function mostrarVistaAsesor(vista) {
+        const esHistorial = vista === 'historial';
+        if (chatHistory) chatHistory.classList.toggle('hidden', esHistorial);
+        if (vistaHistorial) vistaHistorial.classList.toggle('hidden', !esHistorial);
+        if (tabChatActivo) {
+            tabChatActivo.classList.toggle('is-active', !esHistorial);
+            tabChatActivo.setAttribute('aria-selected', String(!esHistorial));
+        }
+        if (tabChatHistorial) {
+            tabChatHistorial.classList.toggle('is-active', esHistorial);
+            tabChatHistorial.setAttribute('aria-selected', String(esHistorial));
+        }
+        if (esHistorial) {
+            cargarListaConversaciones();
+        }
+    }
 
     function abrirPanel() {
         panelAsesor.classList.remove('translate-x-full');
@@ -2436,6 +2930,7 @@ function inicializarAsesorIA() {
         if (btnAsesor) {
             btnAsesor.setAttribute('aria-expanded', 'true');
         }
+        cargarListaConversaciones();
         if (chatInput) {
             chatInput.focus();
         }
@@ -2451,10 +2946,14 @@ function inicializarAsesorIA() {
         }
     }
 
-    function setEstadoPensando(pensando) {
+    function setEstadoPensando(pensando, texto) {
         if (chatInput) chatInput.disabled = pensando;
         if (chatSubmit) chatSubmit.disabled = pensando;
         if (chatModo) chatModo.disabled = pensando;
+        if (btnAdjuntar) btnAdjuntar.disabled = pensando;
+        if (chatThinkingTexto && texto) {
+            chatThinkingTexto.textContent = texto;
+        }
         if (chatThinking) {
             chatThinking.classList.toggle('hidden', !pensando);
         }
@@ -2467,17 +2966,573 @@ function inicializarAsesorIA() {
         chatHistory.scrollTop = chatHistory.scrollHeight;
     }
 
+    function quitarPlaceholderSiExiste() {
+        const ph = document.getElementById('chat-placeholder');
+        if (ph) {
+            ph.remove();
+        }
+    }
+
     function restaurarPlaceholderChat() {
         chatHistory.innerHTML =
             '<div id="chat-placeholder" class="rounded-2xl bg-surface-container-high border border-outline-variant p-3.5 text-xs leading-relaxed text-on-surface-variant">'
             + 'Hola, soy <strong class="font-semibold text-on-surface">Lamna AI</strong>. '
-            + 'Pregúntame sobre ahorro, presupuesto, cuentas conjuntas, categorización o inversión.'
+            + 'Pregúntame sobre ahorro, presupuesto, cuentas conjuntas o inversión, o adjunta una foto/PDF de una factura para extraerla y validarla.'
             + '</div>';
+    }
+
+    function crearBurbujaUsuario(texto, adjuntoNombre) {
+        const bubble = document.createElement('div');
+        bubble.className = 'ml-auto max-w-[86%] rounded-2xl rounded-br-sm bg-primary text-on-primary px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed break-words whitespace-pre-wrap';
+        if (adjuntoNombre) {
+            const tag = document.createElement('div');
+            tag.className = 'chat-attachment-tag';
+            tag.innerHTML =
+                '<span class="material-symbols-rounded icon-xs">attach_file</span>'
+                + '<span class="truncate max-w-[14rem]">' + escapeHtml(adjuntoNombre) + '</span>';
+            bubble.appendChild(tag);
+        }
+        if (texto) {
+            const span = document.createElement('div');
+            span.textContent = texto;
+            bubble.appendChild(span);
+        }
+        return bubble;
+    }
+
+    function crearBurbujaAsistente(markdownInicial) {
+        const bubble = document.createElement('div');
+        bubble.className = 'mr-auto max-w-[90%] rounded-2xl rounded-bl-sm bg-surface-container-high border border-outline-variant text-on-surface px-3.5 py-2.5 markdown-body';
+        if (markdownInicial) {
+            bubble.innerHTML = renderizarMarkdownSeguro(markdownInicial);
+        }
+        return bubble;
+    }
+
+    function seleccionarArchivoPendiente(file) {
+        if (!file) {
+            return;
+        }
+        const tipoNormalizado = (file.type || '').toLowerCase() === 'image/jpg'
+            ? 'image/jpeg'
+            : (file.type || '').toLowerCase();
+        if (!TIPOS_ADJUNTO_OK.has(tipoNormalizado)) {
+            mostrarToast('Formato no soportado. Adjunta una imagen JPG, PNG, WEBP o un PDF.', 'error', 4000);
+            return;
+        }
+        if (file.size > MAX_BYTES_ADJUNTO) {
+            mostrarToast('El archivo supera el límite de 10 MB.', 'error', 4000);
+            return;
+        }
+        archivoPendiente = file;
+        if (previewIcono) {
+            previewIcono.textContent = tipoNormalizado === 'application/pdf' ? 'picture_as_pdf' : 'image';
+        }
+        if (previewNombre) {
+            previewNombre.textContent = file.name || 'captura.png';
+        }
+        if (previewMeta) {
+            const ext = tipoNormalizado === 'application/pdf'
+                ? 'PDF'
+                : tipoNormalizado.replace('image/', '').toUpperCase();
+            previewMeta.textContent = ext + ' · ' + formatearTamanoArchivo(file.size);
+        }
+        if (previewArchivo) {
+            previewArchivo.classList.remove('hidden');
+        }
+        mostrarVistaAsesor('chat');
+    }
+
+    function limpiarArchivoPendiente() {
+        archivoPendiente = null;
+        if (inputArchivo) {
+            inputArchivo.value = '';
+        }
+        if (previewArchivo) {
+            previewArchivo.classList.add('hidden');
+        }
+    }
+
+    function iniciarNuevaConversacion() {
+        if (activeEventSource) {
+            activeEventSource.close();
+            activeEventSource = null;
+            setEstadoPensando(false);
+        }
+        currentConversationId = generarUUID();
+        sessionStorage.setItem(STORAGE_KEY, currentConversationId);
+        limpiarArchivoPendiente();
+        restaurarPlaceholderChat();
+        mostrarVistaAsesor('chat');
+        renderizarListaConversaciones();
+        if (chatInput) {
+            chatInput.focus();
+        }
+    }
+
+    function renderizarListaConversaciones() {
+        if (chatHistorialCount) {
+            chatHistorialCount.textContent = String(conversacionesCache.length);
+        }
+        if (!listaConversaciones || !conversacionesVacio) {
+            return;
+        }
+        if (conversacionesCache.length === 0) {
+            listaConversaciones.innerHTML = '';
+            conversacionesVacio.classList.remove('hidden');
+            return;
+        }
+        conversacionesVacio.classList.add('hidden');
+        listaConversaciones.innerHTML = conversacionesCache.map((conv) => {
+            const actual = conv.id === currentConversationId;
+            const idEsc = escapeHtml(conv.id);
+            const tituloEsc = escapeHtml(conv.titulo || 'Conversación');
+            const fecha = formatearFechaCortaConv(conv.updatedAt);
+            const msgs = Number(conv.totalMensajes) || 0;
+            return '<div class="chat-history-item' + (actual ? ' is-current' : '') + '"'
+                + ' role="button" tabindex="0"'
+                + ' data-abrir-conv-id="' + idEsc + '">'
+                + '<span class="material-symbols-rounded icon-sm text-accent shrink-0">chat_bubble</span>'
+                + '<div class="min-w-0 flex-1">'
+                + '<p class="truncate text-xs font-semibold text-on-surface">' + tituloEsc + '</p>'
+                + '<p class="text-[10px] text-on-surface-variant tabular-nums">'
+                + escapeHtml(fecha) + ' · ' + msgs + (msgs === 1 ? ' mensaje' : ' mensajes')
+                + '</p>'
+                + '</div>'
+                + '<button type="button" class="chat-history-delete"'
+                + ' data-borrar-conv-id="' + idEsc + '"'
+                + ' aria-label="Eliminar conversación ' + tituloEsc + '"'
+                + ' title="Eliminar conversación">'
+                + '<span class="material-symbols-rounded icon-xs">delete_outline</span>'
+                + '</button>'
+                + '</div>';
+        }).join('');
+    }
+
+    async function cargarListaConversaciones() {
+        try {
+            const response = await fetch('/api/chat/conversaciones', {
+                headers: { Accept: 'application/json' }
+            });
+            if (!response.ok) {
+                return;
+            }
+            const data = await response.json();
+            conversacionesCache = Array.isArray(data) ? data : [];
+            renderizarListaConversaciones();
+        } catch (_) {
+            // Silencioso si no hay conexión
+        }
+    }
+
+    async function abrirConversacionGuardada(id) {
+        if (!id) {
+            return;
+        }
+        if (activeEventSource) {
+            activeEventSource.close();
+            activeEventSource = null;
+            setEstadoPensando(false);
+        }
+        try {
+            const response = await fetch('/api/chat/' + encodeURIComponent(id) + '/historial', {
+                headers: { Accept: 'application/json' }
+            });
+            if (!response.ok) {
+                mostrarToast('No se pudo cargar esa conversación.', 'error', 3500);
+                return;
+            }
+            const mensajes = await response.json();
+            currentConversationId = id;
+            sessionStorage.setItem(STORAGE_KEY, currentConversationId);
+            chatHistory.innerHTML = '';
+
+            if (!Array.isArray(mensajes) || mensajes.length === 0) {
+                restaurarPlaceholderChat();
+            } else {
+                mensajes.forEach((m) => {
+                    const rol = String(m.rol || '').toUpperCase();
+                    if (rol === 'ASSISTANT') {
+                        chatHistory.appendChild(crearBurbujaAsistente(m.contenido || ''));
+                    } else {
+                        chatHistory.appendChild(crearBurbujaUsuario(m.contenido || '', m.adjuntoNombre || null));
+                    }
+                });
+            }
+            mostrarVistaAsesor('chat');
+            renderizarListaConversaciones();
+            scrollAlFinal();
+        } catch (_) {
+            mostrarToast('Error de conexión al abrir la conversación.', 'error', 3500);
+        }
+    }
+
+    async function borrarConversacionPorId(id) {
+        if (!id) {
+            return;
+        }
+        try {
+            await fetch('/api/chat/' + encodeURIComponent(id), {
+                method: 'DELETE',
+                headers: obtenerCabecerasCsrf({ Accept: 'application/json' })
+            });
+        } catch (_) {
+            // Continuar limpiando UI
+        }
+        conversacionesCache = conversacionesCache.filter((c) => c.id !== id);
+        if (id === currentConversationId) {
+            iniciarNuevaConversacion();
+        } else {
+            renderizarListaConversaciones();
+        }
+        cargarListaConversaciones();
+        mostrarToast('Conversación eliminada.', 'info', 2800);
+    }
+
+    function crearTarjetaValidacionDocumento(respuesta) {
+        const extraccion = respuesta && respuesta.extraccion ? respuesta.extraccion : null;
+        const card = document.createElement('div');
+        card.className = 'doc-validation-card';
+
+        if (!extraccion || !extraccion.esDocumentoFinanciero) {
+            card.classList.add('is-warning');
+            const motivo = (extraccion && extraccion.justificacion)
+                ? extraccion.justificacion
+                : 'No se han detectado datos de factura, ticket o nómina en este archivo.';
+            card.innerHTML =
+                '<div class="flex items-start gap-2.5">'
+                + '<span class="material-symbols-rounded icon-sm shrink-0" style="color: var(--md-negative);">warning</span>'
+                + '<div class="min-w-0 flex-1">'
+                + '<p class="text-xs font-semibold text-on-surface">No parece un documento financiero</p>'
+                + '<p class="mt-0.5 text-[11px] leading-relaxed text-on-surface-variant">' + escapeHtml(motivo) + '</p>'
+                + '</div>'
+                + '</div>';
+            return card;
+        }
+
+        const hoyISO = formatearFechaISO(new Date());
+        const fechaValor = extraccion.fechaDetectada && extraccion.fechaDetectada <= hoyISO
+            ? extraccion.fechaDetectada
+            : hoyISO;
+        const confianzaPct = Math.round((Number(extraccion.nivelConfianza) || 0) * 100);
+        const tipoInicial = extraccion.tipo === 'INGRESO' ? 'INGRESO' : 'GASTO';
+        const categoriaInicial = CATEGORIAS_META[extraccion.categoria] ? extraccion.categoria : 'OTROS';
+        const cuentas = obtenerCuentasActuales();
+
+        const opcionesCategoria = Object.entries(CATEGORIAS_META).map(([cod, meta]) => (
+            '<option value="' + escapeHtml(cod) + '"' + (cod === categoriaInicial ? ' selected' : '') + '>'
+            + escapeHtml(meta.label) + '</option>'
+        )).join('');
+
+        const opcionesCuenta = cuentas.length > 0
+            ? cuentas.map((c) => {
+                const selected = estado.cuentaId && String(c.id) === String(estado.cuentaId) ? ' selected' : '';
+                return '<option value="' + escapeHtml(c.id) + '"' + selected + '>' + escapeHtml(c.nombre) + '</option>';
+            }).join('')
+            : '<option value="">Sin cuentas disponibles</option>';
+
+        card.innerHTML =
+            '<div class="flex items-center justify-between gap-2">'
+            + '<div class="flex items-center gap-2 min-w-0">'
+            + '<span class="material-symbols-rounded icon-sm text-accent shrink-0">receipt_long</span>'
+            + '<span class="truncate text-xs font-semibold text-on-surface">Validar movimiento detectado</span>'
+            + '</div>'
+            + '<span class="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-bold text-accent tabular-nums shrink-0">'
+            + confianzaPct + '% confianza'
+            + '</span>'
+            + '</div>'
+            + (extraccion.justificacion
+                ? '<p class="text-[11px] leading-relaxed text-on-surface-variant">' + escapeHtml(extraccion.justificacion) + '</p>'
+                : '')
+            + '<div class="grid grid-cols-2 gap-2">'
+            + '<div class="doc-validation-field col-span-2">'
+            + '<label>Concepto</label>'
+            + '<input type="text" data-doc-concepto maxlength="255" class="m3-input py-1.5 px-2.5 text-xs"'
+            + ' value="' + escapeHtml(extraccion.concepto || '') + '">'
+            + '</div>'
+            + '<div class="doc-validation-field">'
+            + '<label>Importe (€)</label>'
+            + '<input type="number" data-doc-importe step="0.01" min="0.01" class="m3-input py-1.5 px-2.5 text-xs tabular-nums"'
+            + ' value="' + escapeHtml(extraccion.importe != null ? extraccion.importe : '') + '">'
+            + '</div>'
+            + '<div class="doc-validation-field">'
+            + '<label>Tipo</label>'
+            + '<select data-doc-tipo class="m3-select py-1.5 px-2.5 text-xs">'
+            + '<option value="GASTO"' + (tipoInicial === 'GASTO' ? ' selected' : '') + '>Gasto</option>'
+            + '<option value="INGRESO"' + (tipoInicial === 'INGRESO' ? ' selected' : '') + '>Ingreso</option>'
+            + '</select>'
+            + '</div>'
+            + '<div class="doc-validation-field">'
+            + '<label>Categoría</label>'
+            + '<select data-doc-categoria class="m3-select py-1.5 px-2.5 text-xs">' + opcionesCategoria + '</select>'
+            + '</div>'
+            + '<div class="doc-validation-field">'
+            + '<label>Fecha</label>'
+            + '<input type="date" data-doc-fecha max="' + escapeHtml(hoyISO) + '" class="m3-input py-1.5 px-2.5 text-xs tabular-nums"'
+            + ' value="' + escapeHtml(fechaValor) + '">'
+            + '</div>'
+            + '<div class="doc-validation-field col-span-2">'
+            + '<label>Cuenta destino</label>'
+            + '<select data-doc-cuenta class="m3-select py-1.5 px-2.5 text-xs">' + opcionesCuenta + '</select>'
+            + '</div>'
+            + '</div>'
+            + '<p data-doc-error class="hidden text-[11px] font-medium" style="color: var(--md-negative);"></p>'
+            + '<div data-doc-acciones class="flex flex-wrap items-center gap-1.5 pt-1">'
+            + '<button type="button" data-doc-aceptar class="btn-pill btn-pill-primary h-8 px-3 text-[11px] font-semibold flex-1"'
+            + (cuentas.length === 0 ? ' disabled' : '') + '>'
+            + '<span class="material-symbols-rounded icon-xs">check</span>'
+            + '<span>Aceptar y registrar</span>'
+            + '</button>'
+            + '<button type="button" data-doc-editar class="btn-pill btn-pill-tonal h-8 px-2.5 text-[11px] font-semibold"'
+            + (cuentas.length === 0 ? ' disabled' : '') + '>'
+            + '<span class="material-symbols-rounded icon-xs">edit</span>'
+            + '<span>Editar en modal</span>'
+            + '</button>'
+            + '<button type="button" data-doc-denegar class="btn-pill btn-pill-tonal h-8 px-2.5 text-[11px] font-semibold">'
+            + '<span class="material-symbols-rounded icon-xs">close</span>'
+            + '<span>Denegar</span>'
+            + '</button>'
+            + '</div>';
+
+        const leerCampos = () => ({
+            concepto: (card.querySelector('[data-doc-concepto]')?.value || '').trim(),
+            importe: card.querySelector('[data-doc-importe]')?.value || '',
+            tipo: card.querySelector('[data-doc-tipo]')?.value || 'GASTO',
+            categoria: card.querySelector('[data-doc-categoria]')?.value || 'OTROS',
+            fecha: card.querySelector('[data-doc-fecha]')?.value || hoyISO,
+            cuentaId: card.querySelector('[data-doc-cuenta]')?.value || ''
+        });
+
+        const bloquearTarjeta = (aceptado) => {
+            card.classList.add('is-resolved');
+            card.querySelectorAll('input, select').forEach((el) => {
+                el.disabled = true;
+            });
+            const accionesEl = card.querySelector('[data-doc-acciones]');
+            if (accionesEl) {
+                accionesEl.innerHTML = aceptado
+                    ? '<span class="doc-validation-status is-accepted">'
+                        + '<span class="material-symbols-rounded icon-xs icon-filled">check_circle</span>'
+                        + '<span>Registrado</span>'
+                        + '</span>'
+                    : '<span class="doc-validation-status is-rejected">'
+                        + '<span class="material-symbols-rounded icon-xs">close</span>'
+                        + '<span>Descartado</span>'
+                        + '</span>';
+            }
+        };
+
+        const btnAceptar = card.querySelector('[data-doc-aceptar]');
+        const btnEditar = card.querySelector('[data-doc-editar]');
+        const btnDenegar = card.querySelector('[data-doc-denegar]');
+        const errEl = card.querySelector('[data-doc-error]');
+
+        if (btnAceptar) {
+            btnAceptar.addEventListener('click', async () => {
+                const datos = leerCampos();
+                const importeNum = Number(datos.importe);
+                if (!datos.cuentaId) {
+                    if (errEl) {
+                        errEl.textContent = 'Crea o selecciona una cuenta destino antes de registrar.';
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+                if (!datos.concepto || !Number.isFinite(importeNum) || importeNum <= 0) {
+                    if (errEl) {
+                        errEl.textContent = 'Revisa que el concepto y el importe sean válidos.';
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+                if (errEl) {
+                    errEl.textContent = '';
+                    errEl.classList.add('hidden');
+                }
+                btnAceptar.disabled = true;
+
+                try {
+                    const res = await fetch('/api/finanzas/transacciones', {
+                        method: 'POST',
+                        headers: obtenerCabecerasCsrf({
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json'
+                        }),
+                        body: JSON.stringify({
+                            cuentaId: datos.cuentaId,
+                            concepto: datos.concepto,
+                            importe: importeNum,
+                            tipo: datos.tipo,
+                            categoria: datos.categoria,
+                            fecha: datos.fecha
+                        })
+                    });
+
+                    if (!res.ok) {
+                        let msg = 'No se pudo registrar el movimiento.';
+                        try {
+                            const errBody = await res.json();
+                            if (errBody && errBody.message) msg = errBody.message;
+                        } catch (_) { /* ignorar */ }
+                        if (errEl) {
+                            errEl.textContent = msg;
+                            errEl.classList.remove('hidden');
+                        }
+                        btnAceptar.disabled = false;
+                        return;
+                    }
+
+                    try {
+                        triggerDistortionWave({
+                            container: card,
+                            originButton: btnAceptar,
+                            onPeak: () => bloquearTarjeta(true)
+                        });
+                    } catch (_) {
+                        bloquearTarjeta(true);
+                    }
+                    await refrescarCuentasEnVivo();
+                    cargarResumenFinanciero();
+                    mostrarToast('Movimiento registrado desde el documento.', 'success', 3800);
+                } catch (_) {
+                    if (errEl) {
+                        errEl.textContent = 'Error de conexión al guardar el movimiento.';
+                        errEl.classList.remove('hidden');
+                    }
+                    btnAceptar.disabled = false;
+                }
+            });
+        }
+
+        if (btnEditar) {
+            btnEditar.addEventListener('click', () => {
+                const datos = leerCampos();
+                cerrarPanel();
+                abrirModalConExtraccion(datos, datos.cuentaId);
+            });
+        }
+
+        if (btnDenegar) {
+            btnDenegar.addEventListener('click', () => {
+                bloquearTarjeta(false);
+                mostrarToast('Propuesta descartada sin modificar tus saldos.', 'info', 3000);
+            });
+        }
+
+        return card;
+    }
+
+    async function enviarDocumentoAdjunto(file, nota) {
+        quitarPlaceholderSiExiste();
+        mostrarVistaAsesor('chat');
+        chatHistory.appendChild(crearBurbujaUsuario(nota, file.name || 'documento'));
+        scrollAlFinal();
+
+        setEstadoPensando(true, 'Lamna AI está leyendo tu documento...');
+
+        const formData = new FormData();
+        formData.append('archivo', file);
+        if (nota) {
+            formData.append('nota', nota);
+        }
+        formData.append('conversationId', currentConversationId);
+
+        try {
+            const response = await fetch('/api/chat/documento', {
+                method: 'POST',
+                headers: obtenerCabecerasCsrf({ Accept: 'application/json' }),
+                body: formData
+            });
+
+            if (!response.ok) {
+                let msg = 'No se pudo analizar el documento adjunto.';
+                try {
+                    const errBody = await response.json();
+                    if (errBody && errBody.message) msg = errBody.message;
+                } catch (_) { /* ignorar */ }
+                const errBubble = crearBurbujaAsistente('');
+                errBubble.innerHTML = '<span style="color: var(--md-negative);">' + escapeHtml(msg) + '</span>';
+                chatHistory.appendChild(errBubble);
+                scrollAlFinal();
+                return;
+            }
+
+            const data = await response.json();
+            if (data && data.conversationId) {
+                currentConversationId = data.conversationId;
+                sessionStorage.setItem(STORAGE_KEY, currentConversationId);
+            }
+            chatHistory.appendChild(crearTarjetaValidacionDocumento(data));
+            cargarListaConversaciones();
+            scrollAlFinal();
+        } catch (_) {
+            const errBubble = crearBurbujaAsistente('');
+            errBubble.innerHTML = '<span style="color: var(--md-negative);">Error de conexión al enviar el documento.</span>';
+            chatHistory.appendChild(errBubble);
+            scrollAlFinal();
+        } finally {
+            setEstadoPensando(false, 'Lamna AI está analizando tu consulta...');
+        }
     }
 
     if (btnAsesor) btnAsesor.addEventListener('click', abrirPanel);
     if (btnCerrar) btnCerrar.addEventListener('click', cerrarPanel);
     if (chatOverlay) chatOverlay.addEventListener('click', cerrarPanel);
+    if (tabChatActivo) tabChatActivo.addEventListener('click', () => mostrarVistaAsesor('chat'));
+    if (tabChatHistorial) tabChatHistorial.addEventListener('click', () => mostrarVistaAsesor('historial'));
+    if (btnNuevaConversacion) btnNuevaConversacion.addEventListener('click', iniciarNuevaConversacion);
+
+    if (listaConversaciones) {
+        listaConversaciones.addEventListener('click', (e) => {
+            const btnBorrar = e.target.closest('[data-borrar-conv-id]');
+            if (btnBorrar) {
+                e.stopPropagation();
+                borrarConversacionPorId(btnBorrar.dataset.borrarConvId);
+                return;
+            }
+            const item = e.target.closest('[data-abrir-conv-id]');
+            if (item) {
+                abrirConversacionGuardada(item.dataset.abrirConvId);
+            }
+        });
+        listaConversaciones.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            if (e.target.closest('button')) return;
+            const item = e.target.closest('[data-abrir-conv-id]');
+            if (item) {
+                e.preventDefault();
+                abrirConversacionGuardada(item.dataset.abrirConvId);
+            }
+        });
+    }
+
+    if (btnAdjuntar && inputArchivo) {
+        btnAdjuntar.addEventListener('click', () => inputArchivo.click());
+        inputArchivo.addEventListener('change', () => {
+            const file = inputArchivo.files && inputArchivo.files[0];
+            if (file) {
+                seleccionarArchivoPendiente(file);
+            }
+        });
+    }
+    if (btnQuitarArchivo) {
+        btnQuitarArchivo.addEventListener('click', limpiarArchivoPendiente);
+    }
+
+    // Soporte para pegar capturas/fotos de tickets directamente desde el portapapeles
+    panelAsesor.addEventListener('paste', (e) => {
+        const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+        const archivoItem = items.find((item) => item.kind === 'file');
+        if (!archivoItem) {
+            return;
+        }
+        const file = archivoItem.getAsFile();
+        if (file) {
+            e.preventDefault();
+            seleccionarArchivoPendiente(file);
+        }
+    });
+
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && !panelAsesor.classList.contains('translate-x-full')) {
             cerrarPanel();
@@ -2486,49 +3541,35 @@ function inicializarAsesorIA() {
 
     if (btnLimpiar) {
         btnLimpiar.addEventListener('click', () => {
-            if (activeEventSource) {
-                activeEventSource.close();
-                activeEventSource = null;
-                setEstadoPensando(false);
-            }
-
-            const csrfTokenMeta = document.querySelector("meta[name='_csrf']");
-            const csrfHeaderMeta = document.querySelector("meta[name='_csrf_header']");
-            const headers = {};
-            if (csrfTokenMeta && csrfHeaderMeta) {
-                headers[csrfHeaderMeta.content] = csrfTokenMeta.content;
-            }
-
-            fetch('/api/chat/' + encodeURIComponent(currentConversationId), {
-                method: 'DELETE',
-                headers: headers
-            }).finally(() => {
-                restaurarPlaceholderChat();
-                currentConversationId = generarUUID();
-                sessionStorage.setItem(STORAGE_KEY, currentConversationId);
-                mostrarToast('Historial del asesor limpiado.', 'info', 3000);
-            });
+            borrarConversacionPorId(currentConversationId);
         });
     }
 
     chatForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const mensaje = chatInput ? chatInput.value.trim() : '';
+
+        if (archivoPendiente) {
+            const archivoAEnviar = archivoPendiente;
+            limpiarArchivoPendiente();
+            if (chatInput) chatInput.value = '';
+            enviarDocumentoAdjunto(archivoAEnviar, mensaje);
+            return;
+        }
+
         if (!mensaje) {
             return;
         }
 
+        mostrarVistaAsesor('chat');
+        quitarPlaceholderSiExiste();
+
         const modo = chatModo ? chatModo.value : 'ASESOR_FINANCIERO';
         chatInput.value = '';
-        setEstadoPensando(true);
+        setEstadoPensando(true, 'Lamna AI está analizando tu consulta...');
 
-        const userBubble = document.createElement('div');
-        userBubble.className = 'ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-on-primary px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed break-words whitespace-pre-wrap';
-        userBubble.textContent = mensaje;
-        chatHistory.appendChild(userBubble);
-
-        const aiBubble = document.createElement('div');
-        aiBubble.className = 'mr-auto max-w-[88%] rounded-2xl rounded-bl-sm bg-surface-container-high border border-outline-variant text-on-surface px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed break-words whitespace-pre-wrap';
+        chatHistory.appendChild(crearBurbujaUsuario(mensaje, null));
+        const aiBubble = crearBurbujaAsistente('');
         chatHistory.appendChild(aiBubble);
         scrollAlFinal();
 
@@ -2538,24 +3579,54 @@ function inicializarAsesorIA() {
             + '&conversationId=' + encodeURIComponent(currentConversationId)
         );
         activeEventSource = eventSource;
-        let recibioFragmentos = false;
+        let rawMarkdown = '';
+        let finalizado = false;
+        let rafId = null;
 
-        eventSource.onmessage = (ev) => {
-            recibioFragmentos = true;
-            aiBubble.innerHTML += escapeHtml(ev.data);
+        const pintarMarkdown = () => {
+            rafId = null;
+            aiBubble.innerHTML = renderizarMarkdownSeguro(rawMarkdown);
             scrollAlFinal();
         };
 
-        eventSource.onerror = () => {
+        const cerrarStream = (conError) => {
+            if (finalizado) {
+                return;
+            }
+            finalizado = true;
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+                rafId = null;
+            }
             eventSource.close();
-            activeEventSource = null;
-            if (!recibioFragmentos && !aiBubble.innerHTML) {
+            if (activeEventSource === eventSource) {
+                activeEventSource = null;
+            }
+            if (rawMarkdown) {
+                aiBubble.innerHTML = renderizarMarkdownSeguro(rawMarkdown);
+                cargarListaConversaciones();
+            } else if (conError) {
                 aiBubble.innerHTML =
                     '<span style="color: var(--md-negative);">No se pudo conectar con el modelo seleccionado. '
                     + 'Si elegiste Gemini, asegúrate de tener activo el perfil <code>gemini</code> y configurada <code>GEMINI_API_KEY</code>.</span>';
             }
             setEstadoPensando(false);
             scrollAlFinal();
+        };
+
+        eventSource.onmessage = (ev) => {
+            rawMarkdown += ev.data;
+            if (rafId === null) {
+                rafId = window.requestAnimationFrame(pintarMarkdown);
+            }
+        };
+
+        eventSource.addEventListener('done', () => {
+            cerrarStream(false);
+        });
+
+        eventSource.onerror = () => {
+            cerrarStream(true);
         };
     });
 }
@@ -2573,6 +3644,7 @@ function iniciar() {
     inicializarEventosFiltros();
     inicializarModalesYCategorizacionIA();
     inicializarAsesorIA();
+    inicializarSincronizacionCuentasConjuntas();
     sincronizarControlesFiltro(true);
     inicializarIndicadoresDeslizantes();
     inicializarMotion();
@@ -2580,6 +3652,7 @@ function iniciar() {
         onCategoriaClick: (categoria) => alternarFiltroCategoria(categoria)
     });
     animarSaldoTotalInicial();
+    refrescarCuentasEnVivo({ silencioso: true });
     cargarResumenFinanciero();
 }
 

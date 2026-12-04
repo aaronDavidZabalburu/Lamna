@@ -269,7 +269,13 @@ public class TransaccionService {
     }
 
     private boolean perteneceAUsuario(Cuenta cuenta, UUID usuarioId) {
-        return cuenta.getUsuario() != null && cuenta.getUsuario().getId().equals(usuarioId);
+        if (cuenta == null || usuarioId == null) {
+            return false;
+        }
+        boolean esPropietario = cuenta.getUsuario() != null && usuarioId.equals(cuenta.getUsuario().getId());
+        boolean esMiembro = cuenta.getMiembros() != null
+                && cuenta.getMiembros().stream().anyMatch(m -> m != null && usuarioId.equals(m.getId()));
+        return esPropietario || esMiembro;
     }
 
     private BigDecimal aplicarEfecto(BigDecimal saldo, TipoTransaccion tipo, BigDecimal importe) {

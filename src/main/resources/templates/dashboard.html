@@ -284,7 +284,7 @@
                 </div>
             </section>
 
-            <!-- Fila 2A · Mis Cuentas con filtro + eliminación segura (lg:col-span-5) -->
+            <!-- Fila 2A · Mis Cuentas (personales + conjuntas sincronizadas) con filtro y eliminación segura (lg:col-span-5) -->
             <section class="bento-card col-span-12 lg:col-span-5 p-4 sm:p-[18px] flex flex-col">
                 <div class="flex items-center justify-between gap-2 mb-3">
                     <div class="flex items-center gap-2">
@@ -292,51 +292,91 @@
                         <span id="cuentas-contador"
                               class="rounded-full bg-surface-container-high px-2 py-0.5 text-[11px] font-semibold text-on-surface-variant tabular-nums"
                               th:text="${#lists.size(cuentas)}">0</span>
+                        <span id="cuentas-sync-indicador" class="sync-dot hidden" title="Sincronizando cuentas conjuntas"
+                              aria-hidden="true"></span>
                     </div>
-                    <span id="cuentas-filtro-estado"
-                          class="rounded-full bg-surface-container-high px-2.5 py-0.5 text-[11px] font-medium text-on-surface-variant">
-                        Clic para filtrar
-                    </span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-abrir-unirse-cuenta" type="button"
+                                class="btn-pill btn-pill-tonal h-[26px] px-2.5 text-[11px] font-semibold"
+                                data-abrir-unirse-cuenta
+                                title="Unirse a una cuenta conjunta con un código">
+                            <span class="material-symbols-rounded icon-xs">group_add</span>
+                            <span>Unirse a conjunta</span>
+                        </button>
+                        <span id="cuentas-filtro-estado"
+                              class="hidden sm:inline-flex rounded-full bg-surface-container-high px-2.5 py-0.5 text-[11px] font-medium text-on-surface-variant">
+                            Clic para filtrar
+                        </span>
+                    </div>
                 </div>
 
-                <div th:if="${#lists.isEmpty(cuentas)}"
-                     class="flex flex-1 flex-col items-center justify-center rounded-2xl bg-surface-container-high border border-outline-variant px-4 py-7 text-center">
-                    <span class="material-symbols-rounded icon-lg text-on-surface-variant">account_balance_wallet</span>
-                    <p class="mt-2 text-xs font-semibold text-on-surface">Aún no tienes cuentas</p>
-                    <p class="mt-0.5 text-[11px] text-on-surface-variant">Crea una cuenta personal o conjunta para comenzar.</p>
-                </div>
+                <div id="cuentas-contenedor" class="flex flex-1 flex-col">
+                    <div id="cuentas-vacio"
+                         th:classappend="${#lists.isEmpty(cuentas)} ? '' : 'hidden'"
+                         class="flex flex-1 flex-col items-center justify-center rounded-2xl bg-surface-container-high border border-outline-variant px-4 py-7 text-center">
+                        <span class="material-symbols-rounded icon-lg text-on-surface-variant">account_balance_wallet</span>
+                        <p class="mt-2 text-xs font-semibold text-on-surface">Aún no tienes cuentas</p>
+                        <p class="mt-0.5 text-[11px] text-on-surface-variant">Crea una cuenta personal o conjunta, o únete a una con su código.</p>
+                        <button type="button" data-abrir-unirse-cuenta
+                                class="btn-pill btn-pill-tonal mt-3 h-[30px] px-3 text-[11px] font-semibold">
+                            <span class="material-symbols-rounded icon-xs">group_add</span>
+                            <span>Unirse a conjunta</span>
+                        </button>
+                    </div>
 
-                <div th:unless="${#lists.isEmpty(cuentas)}"
-                     id="lista-cuentas"
-                     class="accounts-scroll space-y-2 pr-0.5">
-                    <div th:each="c : ${cuentas}"
-                         role="button"
-                         tabindex="0"
-                         class="account-wallet-card"
-                         th:attr="data-cuenta-id=${c.id}, data-cuenta-nombre=${c.nombre}"
-                         aria-pressed="false">
-                        <div class="flex items-center justify-between gap-2.5">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="account-icon-wrap inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-container border border-outline-variant text-on-surface">
-                                    <span class="material-symbols-rounded icon-sm"
-                                          th:text="${c.tipo.name() == 'CONJUNTA' ? 'group' : 'person'}">person</span>
-                                </span>
-                                <div class="min-w-0">
-                                    <p class="truncate text-xs font-semibold text-on-surface" th:text="${c.nombre}">Cuenta</p>
-                                    <p class="text-[11px] text-on-surface-variant" th:text="${c.tipo}">PERSONAL</p>
+                    <div id="lista-cuentas"
+                         th:classappend="${#lists.isEmpty(cuentas)} ? 'hidden' : ''"
+                         class="accounts-scroll space-y-2 pr-0.5">
+                        <div th:each="c : ${cuentas}"
+                             role="button"
+                             tabindex="0"
+                             class="account-wallet-card"
+                             th:attr="data-cuenta-id=${c.id}, data-cuenta-nombre=${c.nombre}, data-cuenta-tipo=${c.tipo}"
+                             aria-pressed="false">
+                            <div class="flex items-center justify-between gap-2.5">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="account-icon-wrap inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-container border border-outline-variant text-on-surface">
+                                        <span class="material-symbols-rounded icon-sm"
+                                              th:text="${c.tipo.name() == 'CONJUNTA' ? 'group' : 'person'}">person</span>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-xs font-semibold text-on-surface" th:text="${c.nombre}">Cuenta</p>
+                                        <p class="text-[11px] text-on-surface-variant" th:text="${c.tipo}">PERSONAL</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <p class="text-sm font-bold tracking-tight tabular-nums text-on-surface" data-cuenta-saldo>
+                                        <span th:text="${#numbers.formatDecimal(c.saldo, 1, 'POINT', 2, 'COMMA')}">0,00</span> €
+                                    </p>
+                                    <button type="button" th:if="${c.esPropietario}"
+                                            class="btn-eliminar-cuenta"
+                                            th:attr="data-eliminar-cuenta-id=${c.id}, data-eliminar-cuenta-nombre=${c.nombre}, aria-label=${'Eliminar cuenta ' + c.nombre}"
+                                            title="Eliminar cuenta">
+                                        <span class="material-symbols-rounded icon-sm">delete_outline</span>
+                                    </button>
+                                    <button type="button" th:unless="${c.esPropietario}"
+                                            class="btn-eliminar-cuenta btn-salir-cuenta"
+                                            th:attr="data-salir-cuenta-id=${c.id}, data-salir-cuenta-nombre=${c.nombre}, aria-label=${'Salir de la cuenta ' + c.nombre}"
+                                            title="Salir de la cuenta conjunta">
+                                        <span class="material-symbols-rounded icon-sm">logout</span>
+                                    </button>
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <p class="text-sm font-bold tracking-tight tabular-nums text-on-surface" data-cuenta-saldo>
-                                    <span th:text="${#numbers.formatDecimal(c.saldo, 1, 'POINT', 2, 'COMMA')}">0,00</span> €
-                                </p>
-                                <button type="button"
-                                        class="btn-eliminar-cuenta"
-                                        th:attr="data-eliminar-cuenta-id=${c.id}, data-eliminar-cuenta-nombre=${c.nombre}, aria-label=${'Eliminar cuenta ' + c.nombre}"
-                                        title="Eliminar cuenta">
-                                    <span class="material-symbols-rounded icon-sm">delete_outline</span>
+                            <div th:if="${c.codigoInvitacion != null}" class="account-joint-row">
+                                <button type="button" class="joint-code-badge"
+                                        th:attr="data-copiar-codigo=${c.codigoInvitacion}, aria-label=${'Copiar código ' + c.codigoInvitacion}"
+                                        title="Copiar código de invitación">
+                                    <span class="material-symbols-rounded icon-xs">key</span>
+                                    <span class="tabular-nums" th:text="${c.codigoInvitacion}">LMN-XXXXXX</span>
+                                    <span class="material-symbols-rounded icon-xs joint-code-copy">content_copy</span>
                                 </button>
+                                <span class="joint-participants"
+                                      th:if="${c.participantes != null and !#lists.isEmpty(c.participantes)}">
+                                    <span class="material-symbols-rounded icon-xs">groups</span>
+                                    <span class="truncate" th:text="${#strings.listJoin(c.participantes, ', ')}">Ana, Luis</span>
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -667,6 +707,72 @@
     </dialog>
 
     <!-- Modal: Nueva / Editar transacción (Chips de categoría + IA + Distortion Wave) -->
+    <!-- Modal: unirse a una cuenta conjunta mediante código LMN-XXXXXX -->
+    <dialog id="modal-unirse-cuenta" class="lamna-dialog" aria-labelledby="modal-unirse-cuenta-titulo">
+        <div class="p-5 sm:p-6">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                        <span class="material-symbols-rounded icon-sm">group_add</span>
+                    </span>
+                    <div>
+                        <h3 id="modal-unirse-cuenta-titulo" class="text-base font-semibold tracking-tight text-on-surface">
+                            Unirse a una cuenta conjunta
+                        </h3>
+                        <p class="mt-0.5 text-xs text-on-surface-variant">
+                            Pide el código de invitación al creador de la cuenta.
+                        </p>
+                    </div>
+                </div>
+                <button type="button" class="btn-icon-pill" data-close-dialog aria-label="Cerrar">
+                    <span class="material-symbols-rounded icon-sm">close</span>
+                </button>
+            </div>
+            <form id="form-unirse-cuenta" class="mt-4 space-y-3" novalidate>
+                <label for="unirse-codigo" class="block text-[11px] font-medium text-on-surface-variant">Código de invitación</label>
+                <input type="text" id="unirse-codigo" name="codigo" required maxlength="20" autocomplete="off"
+                       spellcheck="false" placeholder="LMN-XXXXXX"
+                       class="m3-input w-full uppercase tracking-[0.18em] tabular-nums text-sm font-semibold">
+                <p id="unirse-error" class="hidden text-[11px] font-medium" style="color: var(--md-negative);"></p>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" class="btn-pill btn-pill-tonal h-9 px-4 text-xs" data-close-dialog>Cancelar</button>
+                    <button type="submit" id="btn-confirmar-unirse" class="btn-pill btn-pill-primary h-9 px-4 text-xs font-semibold">
+                        <span class="material-symbols-rounded icon-xs">link</span>
+                        <span>Unirme</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Modal: salir de una cuenta conjunta (solo miembros, no el creador) -->
+    <dialog id="modal-salir-cuenta" class="lamna-dialog" aria-labelledby="modal-salir-cuenta-titulo">
+        <div class="p-5 sm:p-6">
+            <div class="flex items-start gap-3">
+                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-on-surface">
+                    <span class="material-symbols-rounded icon-sm">logout</span>
+                </span>
+                <div>
+                    <h3 id="modal-salir-cuenta-titulo" class="text-base font-semibold tracking-tight text-on-surface">
+                        Salir de la cuenta conjunta
+                    </h3>
+                    <p class="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                        Dejarás de ver los saldos y movimientos de
+                        <strong id="salir-cuenta-nombre" class="font-semibold text-on-surface">esta cuenta</strong>.
+                        Los datos se conservan para el resto de participantes.
+                    </p>
+                </div>
+            </div>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" class="btn-pill btn-pill-tonal h-9 px-4 text-xs" data-close-dialog>Cancelar</button>
+                <button type="button" id="btn-confirmar-salir-cuenta" class="btn-pill btn-pill-danger h-9 px-4 text-xs font-semibold">
+                    <span class="material-symbols-rounded icon-xs">logout</span>
+                    <span>Salir</span>
+                </button>
+            </div>
+        </div>
+    </dialog>
+
     <dialog id="modal-transaccion" class="lamna-dialog" aria-labelledby="modal-transaccion-titulo">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div id="modal-transaccion-inner" class="relative flex flex-col overflow-hidden">
@@ -968,25 +1074,25 @@
 
     <aside id="panel-asesor"
            aria-label="Asesor Financiero IA"
-           class="fixed inset-y-0 right-0 z-50 flex w-full sm:w-[26rem] translate-x-full flex-col bg-surface-container border-l border-outline-variant transition-transform duration-300">
+           class="fixed inset-y-0 right-0 z-50 flex w-full sm:w-[27rem] translate-x-full flex-col bg-surface-container border-l border-outline-variant transition-transform duration-300">
 
-        <header class="flex items-center justify-between gap-3 border-b border-outline-variant px-4 py-3.5">
+        <header class="flex items-center justify-between gap-3 border-b border-outline-variant px-4 py-3">
             <div class="flex items-center gap-2.5 min-w-0">
                 <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
                     <span class="material-symbols-rounded icon-sm icon-filled">auto_awesome</span>
                 </span>
                 <div class="min-w-0">
                     <h3 class="text-sm font-semibold text-on-surface">Lamna AI</h3>
-                    <p class="truncate text-[11px] text-on-surface-variant">Asesor financiero personal y de pareja</p>
+                    <p class="truncate text-[11px] text-on-surface-variant">Asesor financiero y lector de facturas</p>
                 </div>
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
                 <button id="btn-limpiar-historial" type="button"
-                        class="btn-pill btn-pill-tonal h-[34px] px-2.5 text-xs text-on-surface-variant hover:text-on-surface"
-                        title="Limpiar historial">
+                        class="btn-pill btn-pill-tonal h-[32px] px-2.5 text-xs text-on-surface-variant hover:text-on-surface"
+                        title="Eliminar conversación actual">
                     <span class="material-symbols-rounded icon-sm">delete_sweep</span>
-                    <span class="hidden sm:inline">Limpiar</span>
+                    <span class="hidden sm:inline">Borrar</span>
                 </button>
                 <button id="btn-cerrar-asesor" type="button" class="btn-icon-pill"
                         aria-label="Cerrar panel de asesor">
@@ -995,17 +1101,54 @@
             </div>
         </header>
 
+        <!-- Subcabecera estilo Gemini: pestañas Chat / Historial + Nueva conversación -->
+        <div class="chat-subbar flex items-center justify-between gap-2 border-b border-outline-variant px-3.5 py-2 bg-surface-container-high/50">
+            <div class="flex items-center gap-1" role="tablist" aria-label="Vistas del asesor">
+                <button id="tab-chat-activo" type="button" role="tab" aria-selected="true"
+                        aria-controls="chat-history"
+                        class="chat-tab-btn is-active">
+                    <span class="material-symbols-rounded icon-xs">chat_bubble</span>
+                    <span>Chat</span>
+                </button>
+                <button id="tab-chat-historial" type="button" role="tab" aria-selected="false"
+                        aria-controls="vista-asesor-historial"
+                        class="chat-tab-btn">
+                    <span class="material-symbols-rounded icon-xs">history</span>
+                    <span>Historial</span>
+                    <span id="chat-historial-count" class="chat-tab-badge tabular-nums">0</span>
+                </button>
+            </div>
+            <button id="btn-nueva-conversacion" type="button"
+                    class="btn-pill btn-pill-tonal h-[28px] px-2.5 text-[11px] font-semibold"
+                    title="Empezar una conversación nueva">
+                <span class="material-symbols-rounded icon-xs">add</span>
+                <span>Nueva</span>
+            </button>
+        </div>
+
+        <!-- Vista 1: Conversación activa -->
         <div id="chat-history" class="flex-1 space-y-3 overflow-y-auto px-4 py-4">
             <div id="chat-placeholder"
                  class="rounded-2xl bg-surface-container-high border border-outline-variant p-3.5 text-xs leading-relaxed text-on-surface-variant">
-                Hola, soy <strong class="font-semibold text-on-surface">Lamna AI</strong>. Pregúntame sobre ahorro, presupuesto, cuentas conjuntas, categorización o inversión.
+                Hola, soy <strong class="font-semibold text-on-surface">Lamna AI</strong>. Pregúntame sobre ahorro, presupuesto, cuentas conjuntas o inversión, o adjunta una foto/PDF de una factura para extraerla y validarla.
+            </div>
+        </div>
+
+        <!-- Vista 2: Historial persistente de conversaciones -->
+        <div id="vista-asesor-historial" class="hidden flex-1 overflow-y-auto px-3.5 py-3 space-y-2">
+            <div id="lista-conversaciones" class="space-y-1.5"></div>
+            <div id="conversaciones-vacio"
+                 class="hidden rounded-2xl bg-surface-container-high border border-outline-variant px-4 py-8 text-center">
+                <span class="material-symbols-rounded icon-lg text-on-surface-variant opacity-60">forum</span>
+                <p class="mt-2 text-xs font-semibold text-on-surface">Sin conversaciones guardadas</p>
+                <p class="mt-0.5 text-[11px] text-on-surface-variant">Tus consultas con Lamna AI se guardarán automáticamente aquí.</p>
             </div>
         </div>
 
         <div id="chat-thinking"
              class="hidden px-4 py-2 text-xs font-medium text-accent flex items-center gap-2 animate-pulse">
             <span class="material-symbols-rounded icon-sm">auto_awesome</span>
-            <span>Lamna AI está analizando tu consulta...</span>
+            <span id="chat-thinking-texto">Lamna AI está analizando tu consulta...</span>
         </div>
 
         <form id="chat-form" class="border-t border-outline-variant p-3.5 space-y-2.5 bg-surface-container">
@@ -1017,9 +1160,31 @@
                 </select>
             </div>
 
+            <!-- Píldora de archivo adjunto pendiente -->
+            <div id="chat-archivo-preview" class="hidden chat-attachment-pill">
+                <span id="chat-archivo-icono" class="material-symbols-rounded icon-sm text-accent shrink-0">description</span>
+                <div class="min-w-0 flex-1">
+                    <p id="chat-archivo-nombre" class="truncate text-xs font-semibold text-on-surface">factura.pdf</p>
+                    <p id="chat-archivo-meta" class="text-[10px] text-on-surface-variant tabular-nums">PDF · 120 KB</p>
+                </div>
+                <button type="button" id="btn-quitar-archivo" class="btn-icon-pill h-7 w-7"
+                        aria-label="Quitar archivo adjunto" title="Quitar archivo">
+                    <span class="material-symbols-rounded icon-xs">close</span>
+                </button>
+            </div>
+
             <div class="flex items-center gap-2">
-                <input type="text" id="chat-input" required maxlength="2000" autocomplete="off"
-                       placeholder="Escribe tu consulta financiera..."
+                <input type="file" id="chat-archivo-input"
+                       accept="image/jpeg,image/png,image/webp,application/pdf"
+                       hidden>
+                <button type="button" id="btn-adjuntar-archivo"
+                        class="btn-icon-pill h-10 w-10 shrink-0"
+                        aria-label="Adjuntar factura o ticket"
+                        title="Adjuntar foto o PDF de factura/ticket">
+                    <span class="material-symbols-rounded icon-sm">attach_file</span>
+                </button>
+                <input type="text" id="chat-input" maxlength="2000" autocomplete="off"
+                       placeholder="Escribe o pega una factura/ticket..."
                        class="m3-input min-w-0 flex-1 py-2.5 text-xs disabled:opacity-50">
                 <button type="submit" id="chat-submit"
                         class="btn-pill btn-pill-primary h-10 w-10 shrink-0 p-0"
@@ -1035,6 +1200,8 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/es.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/countup.js@2.8.0/dist/countUp.umd.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@15.0.6/marked.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js" defer></script>
     <script type="module" th:src="@{/js/dashboard.js}" src="/js/dashboard.js"></script>
 </body>
 

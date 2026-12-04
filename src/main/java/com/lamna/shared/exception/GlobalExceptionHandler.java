@@ -1,6 +1,9 @@
 package com.lamna.shared.exception;
 
+import com.lamna.chat.exception.ConversacionNoEncontradaException;
 import com.lamna.chat.routing.ProveedorNoDisponibleException;
+import com.lamna.finance.exception.CuentaCompartidaException;
+import com.lamna.finance.exception.DocumentoInvalidoException;
 import com.lamna.finance.exception.CuentaNoEncontradaException;
 import com.lamna.finance.exception.FechaTransaccionInvalidaException;
 import com.lamna.finance.exception.SaldoInsuficienteException;
@@ -20,6 +23,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -63,6 +67,9 @@ public class GlobalExceptionHandler {
             case UsuarioNoEncontradoException ignored -> HttpStatus.NOT_FOUND;
             case SaldoInsuficienteException ignored -> HttpStatus.BAD_REQUEST;
             case FechaTransaccionInvalidaException ignored -> HttpStatus.BAD_REQUEST;
+            case ConversacionNoEncontradaException ignored -> HttpStatus.NOT_FOUND;
+            case CuentaCompartidaException ignored -> HttpStatus.BAD_REQUEST;
+            case DocumentoInvalidoException ignored -> HttpStatus.BAD_REQUEST;
             default -> HttpStatus.BAD_REQUEST;
         };
 
@@ -77,6 +84,26 @@ public class GlobalExceptionHandler {
                 .build();
 
         return ResponseEntity.status(status).body(body);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponseDTO> handleMaxUploadSize(
+            MaxUploadSizeExceededException ex,
+            HttpServletRequest request
+    ) {
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        log.warn("Archivo demasiado grande en {}: {}", request.getRequestURI(), ex.getMessage());
+
+        ErrorResponseDTO body = ErrorResponseDTO.builder()
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message("El archivo supera el tamaño máximo permitido de 10 MB")
+                .path(request.getRequestURI())
+                .build();
+
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

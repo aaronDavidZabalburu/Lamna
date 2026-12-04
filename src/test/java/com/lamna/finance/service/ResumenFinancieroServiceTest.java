@@ -258,7 +258,7 @@ class ResumenFinancieroServiceTest {
         UUID cuentaAjenaId = UUID.randomUUID();
 
         when(usuarioRepository.findByEmail(EMAIL_USUARIO)).thenReturn(Optional.of(usuario));
-        when(cuentaRepository.existsByIdAndUsuarioId(cuentaAjenaId, usuario.getId())).thenReturn(false);
+        when(cuentaRepository.tieneAccesoUsuario(cuentaAjenaId, usuario.getId())).thenReturn(false);
 
         assertThatThrownBy(() -> service.obtenerResumen(
                 EMAIL_USUARIO, PeriodoFiltro.MES, LocalDate.of(2026, 4, 10), cuentaAjenaId, null, null))
@@ -279,7 +279,7 @@ class ResumenFinancieroServiceTest {
                 CategoriaTransaccion.HOGAR, LocalDateTime.of(2026, 4, 2, 8, 0));
 
         when(usuarioRepository.findByEmail(EMAIL_USUARIO)).thenReturn(Optional.of(usuario));
-        when(cuentaRepository.existsByIdAndUsuarioId(cuentaId, usuario.getId())).thenReturn(true);
+        when(cuentaRepository.tieneAccesoUsuario(cuentaId, usuario.getId())).thenReturn(true);
         when(transaccionRepository.findFiltradas(
                 usuario.getId(), desde, hasta, cuentaId, CategoriaTransaccion.HOGAR, TipoTransaccion.GASTO))
                 .thenReturn(List.of(alquiler));
@@ -322,7 +322,7 @@ class ResumenFinancieroServiceTest {
         assertThat(resumen.transacciones().getFirst().cuentaId()).isEqualTo(cuentaId);
         assertThat(resumen.transacciones().getFirst().cuentaNombre()).isEqualTo("Cuenta Nómina");
 
-        verify(cuentaRepository).existsByIdAndUsuarioId(cuentaId, usuario.getId());
+        verify(cuentaRepository).tieneAccesoUsuario(cuentaId, usuario.getId());
     }
 
     @Test

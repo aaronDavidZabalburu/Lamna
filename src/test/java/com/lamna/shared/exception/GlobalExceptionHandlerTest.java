@@ -1,6 +1,9 @@
 package com.lamna.shared.exception;
 
+import com.lamna.chat.exception.ConversacionNoEncontradaException;
 import com.lamna.finance.dto.PeriodoFiltro;
+import com.lamna.finance.exception.CuentaCompartidaException;
+import com.lamna.finance.exception.DocumentoInvalidoException;
 import com.lamna.finance.exception.FechaTransaccionInvalidaException;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
@@ -10,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -113,5 +117,19 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().status()).isEqualTo(400);
         assertThat(response.getBody().path()).isEqualTo("/api/finanzas/transacciones");
         assertThat(response.getBody().message()).contains(manana.toString());
+    }
+
+    @Test
+    void excepcionesFase12DebenMapearCodigosHttpCorrectos() {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/chat/documento");
+
+        assertThat(handler.handleLamnaException(new CuentaCompartidaException("Código inválido"), req).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(handler.handleLamnaException(new DocumentoInvalidoException("MIME no válido"), req).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(handler.handleLamnaException(new ConversacionNoEncontradaException("conv-404"), req).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(handler.handleMaxUploadSize(new MaxUploadSizeExceededException(10_485_760L), req).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
     }
 }

@@ -144,8 +144,7 @@ public class DashboardController {
 
         Usuario usuario = obtenerUsuario(oauth2User);
 
-        boolean cuentaPropia = cuentaService.listarCuentasPorUsuario(usuario.getId()).stream()
-                .anyMatch(cuenta -> cuenta.id().equals(dto.cuentaId()));
+        boolean cuentaPropia = cuentaService.usuarioTieneAcceso(dto.cuentaId(), usuario.getId());
         if (!cuentaPropia) {
             log.warn("El usuario {} intentó operar sobre una cuenta ajena: {}", usuario.getEmail(), dto.cuentaId());
             redirectAttributes.addFlashAttribute("error", "La cuenta seleccionada no es válida");

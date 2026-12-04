@@ -1306,3 +1306,351 @@ span.flatpickr-weekday {
     outline: 2px solid var(--md-accent);
     outline-offset: 2px;
 }
+
+/* =========================================================================
+   FASE 12: Cuentas conjuntas, Historial Chat Gemini, Markdown y Documentos
+   ========================================================================= */
+
+.sync-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: var(--md-accent);
+    box-shadow: 0 0 0 3px var(--md-accent-soft);
+    animation: lamnaSyncPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes lamnaSyncPulse {
+    0%, 100% { opacity: 0.45; transform: scale(0.92); }
+    50% { opacity: 1; transform: scale(1.1); }
+}
+
+.account-joint-row {
+    margin-top: 0.5rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--md-outline-variant);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+}
+
+.joint-code-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: var(--radius-pill);
+    background: var(--md-accent-soft);
+    border: 1px solid color-mix(in srgb, var(--md-accent) 28%, transparent);
+    color: var(--md-accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.joint-code-badge:hover {
+    background: color-mix(in srgb, var(--md-accent) 22%, transparent);
+}
+
+.joint-code-badge:active {
+    transform: scale(0.97);
+}
+
+.joint-code-badge .joint-code-copy {
+    opacity: 0.75;
+}
+
+.joint-participants {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    max-width: 14rem;
+    font-size: 11px;
+    color: var(--md-on-surface-variant);
+}
+
+/* Subcabecera de pestañas del asesor */
+.chat-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 28px;
+    padding: 0 0.65rem;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--md-on-surface-variant);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.chat-tab-btn:hover {
+    color: var(--md-on-surface);
+    background: var(--md-surface-container-high);
+}
+
+.chat-tab-btn.is-active {
+    color: var(--md-accent);
+    background: var(--md-accent-soft);
+    border-color: color-mix(in srgb, var(--md-accent) 28%, transparent);
+}
+
+.chat-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background: var(--md-surface-container);
+    color: var(--md-on-surface-variant);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.chat-tab-btn.is-active .chat-tab-badge {
+    background: var(--md-accent);
+    color: var(--md-on-accent);
+}
+
+/* Lista de conversaciones guardadas */
+.chat-history-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.9rem;
+    background: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.chat-history-item:hover {
+    border-color: color-mix(in srgb, var(--md-accent) 45%, var(--md-outline-variant));
+}
+
+.chat-history-item.is-current {
+    border-color: var(--md-accent);
+    background: color-mix(in srgb, var(--md-accent) 8%, var(--md-surface-container-high));
+}
+
+.chat-history-delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    color: var(--md-on-surface-variant);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.chat-history-delete:hover {
+    background: color-mix(in srgb, var(--md-negative) 14%, transparent);
+    color: var(--md-negative);
+}
+
+/* Tipografía Markdown en burbujas del asesor */
+.markdown-body {
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    word-break: break-word;
+}
+
+.markdown-body > *:first-child {
+    margin-top: 0;
+}
+
+.markdown-body > *:last-child {
+    margin-bottom: 0;
+}
+
+.markdown-body p {
+    margin: 0.45rem 0;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+    margin: 0.7rem 0 0.35rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--md-on-surface);
+}
+
+.markdown-body h1 { font-size: 0.96rem; }
+.markdown-body h2 { font-size: 0.9rem; }
+.markdown-body h3,
+.markdown-body h4 { font-size: 0.84rem; }
+
+.markdown-body ul,
+.markdown-body ol {
+    margin: 0.4rem 0;
+    padding-left: 1.25rem;
+}
+
+.markdown-body ul { list-style-type: disc; }
+.markdown-body ol { list-style-type: decimal; }
+
+.markdown-body li {
+    margin: 0.2rem 0;
+}
+
+.markdown-body strong {
+    font-weight: 700;
+    color: var(--md-on-surface);
+}
+
+.markdown-body code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.74rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.35rem;
+    background: var(--md-surface-container);
+    border: 1px solid var(--md-outline-variant);
+}
+
+.markdown-body pre {
+    margin: 0.55rem 0;
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.75rem;
+    background: var(--md-surface-container);
+    border: 1px solid var(--md-outline-variant);
+    overflow-x: auto;
+}
+
+.markdown-body pre code {
+    padding: 0;
+    border: none;
+    background: transparent;
+}
+
+.markdown-body blockquote {
+    margin: 0.5rem 0;
+    padding: 0.25rem 0.75rem;
+    border-left: 2.5px solid var(--md-accent);
+    color: var(--md-on-surface-variant);
+}
+
+.markdown-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.55rem 0;
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.markdown-body th,
+.markdown-body td {
+    padding: 0.32rem 0.5rem;
+    border: 1px solid var(--md-outline-variant);
+    text-align: left;
+}
+
+.markdown-body th {
+    background: var(--md-surface-container);
+    font-weight: 600;
+}
+
+.markdown-body hr {
+    margin: 0.65rem 0;
+    border: none;
+    border-top: 1px solid var(--md-outline-variant);
+}
+
+.markdown-body a {
+    color: var(--md-accent);
+    text-decoration: underline;
+}
+
+/* Píldora de archivo adjunto pendiente en #chat-form */
+.chat-attachment-pill {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 0.9rem;
+    background: var(--md-surface-container-high);
+    border: 1px solid color-mix(in srgb, var(--md-accent) 35%, var(--md-outline-variant));
+}
+
+.chat-attachment-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-bottom: 0.35rem;
+    padding: 0.18rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--md-on-primary) 16%, transparent);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* Tarjeta interactiva de validación de documento extraído */
+.doc-validation-card {
+    border-radius: 1rem;
+    background: var(--md-surface-container-high);
+    border: 1px solid color-mix(in srgb, var(--md-accent) 40%, var(--md-outline-variant));
+    padding: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.doc-validation-card.is-warning {
+    border-color: color-mix(in srgb, var(--md-negative) 45%, var(--md-outline-variant));
+}
+
+.doc-validation-card.is-resolved {
+    border-color: var(--md-outline-variant);
+    opacity: 0.92;
+}
+
+.doc-validation-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.doc-validation-field label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--md-on-surface-variant);
+}
+
+.doc-validation-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.doc-validation-status.is-accepted {
+    background: color-mix(in srgb, var(--md-positive) 16%, transparent);
+    color: var(--md-positive);
+}
+
+.doc-validation-status.is-rejected {
+    background: color-mix(in srgb, var(--md-negative) 14%, transparent);
+    color: var(--md-negative);
+}

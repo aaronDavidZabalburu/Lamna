@@ -48,6 +48,11 @@ public class ModelRouter {
                 () -> log.warn("Gemini no disponible: la tarea {} quedará sin proveedor", TaskType.ASESOR_FINANCIERO)
         );
 
+        chatClientStatelessGemini.ifPresentOrElse(
+                gemini -> clientes.put(TaskType.ANALIZAR_DOCUMENTO, gemini),
+                () -> log.warn("Gemini no disponible: la tarea {} quedará sin proveedor", TaskType.ANALIZAR_DOCUMENTO)
+        );
+
         if (chatClientStatelessGemini.isPresent()) {
             log.info("Fallback stateless de Gemini habilitado para {}", TaskType.CATEGORIZAR_GASTO);
         } else {
@@ -76,6 +81,7 @@ public class ModelRouter {
             }
             case CHAT_SIMPLE -> List.of(chatClientSimple);
             case ASESOR_FINANCIERO -> chatClientGemini.map(List::of).orElseGet(List::of);
+            case ANALIZAR_DOCUMENTO -> chatClientStatelessGemini.map(List::of).orElseGet(List::of);
         };
 
         if (cadena.isEmpty()) {

@@ -22,6 +22,26 @@ public interface CuentaRepository extends JpaRepository<Cuenta, UUID> {
 
     boolean existsByIdAndUsuarioId(UUID id, UUID usuarioId);
 
+    @Query("""
+            SELECT DISTINCT c FROM Cuenta c
+            LEFT JOIN FETCH c.usuario
+            LEFT JOIN FETCH c.miembros
+            WHERE c.usuario.id = :usuarioId
+               OR EXISTS (SELECT m FROM c.miembros m WHERE m.id = :usuarioId)
+            """)
+    List<Cuenta> findAllAccesiblesByUsuarioId(@Param("usuarioId") UUID usuarioId);
+
+    Optional<Cuenta> findByCodigoInvitacion(String codigoInvitacion);
+
+    boolean existsByCodigoInvitacion(String codigoInvitacion);
+
+    @Query("""
+            SELECT COUNT(c) > 0 FROM Cuenta c
+            WHERE c.id = :cuentaId
+              AND (c.usuario.id = :usuarioId OR EXISTS (SELECT m FROM c.miembros m WHERE m.id = :usuarioId))
+            """)
+    boolean tieneAccesoUsuario(@Param("cuentaId") UUID cuentaId, @Param("usuarioId") UUID usuarioId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Cuenta c WHERE c.id = :id")
     Optional<Cuenta> findByIdForUpdate(@Param("id") UUID id);

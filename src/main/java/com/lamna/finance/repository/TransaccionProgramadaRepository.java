@@ -16,12 +16,23 @@ public interface TransaccionProgramadaRepository extends JpaRepository<Transacci
     @Query("SELECT tp FROM TransaccionProgramada tp JOIN FETCH tp.cuenta c WHERE tp.activa = true AND tp.proximaEjecucion <= :fecha")
     List<TransaccionProgramada> findPendientesHasta(@Param("fecha") LocalDate fecha);
 
-    @Query("SELECT tp FROM TransaccionProgramada tp JOIN FETCH tp.cuenta c WHERE c.usuario.id = :usuarioId AND tp.activa = true AND tp.proximaEjecucion <= :fecha")
+    @Query("""
+            SELECT tp FROM TransaccionProgramada tp
+            JOIN FETCH tp.cuenta c
+            WHERE (c.usuario.id = :usuarioId OR EXISTS (SELECT m FROM c.miembros m WHERE m.id = :usuarioId))
+              AND tp.activa = true
+              AND tp.proximaEjecucion <= :fecha
+            """)
     List<TransaccionProgramada> findPendientesUsuarioHasta(
             @Param("usuarioId") UUID usuarioId,
             @Param("fecha") LocalDate fecha
     );
 
-    @Query("SELECT tp FROM TransaccionProgramada tp JOIN FETCH tp.cuenta c WHERE c.usuario.id = :usuarioId ORDER BY tp.activa DESC, tp.proximaEjecucion ASC")
+    @Query("""
+            SELECT tp FROM TransaccionProgramada tp
+            JOIN FETCH tp.cuenta c
+            WHERE (c.usuario.id = :usuarioId OR EXISTS (SELECT m FROM c.miembros m WHERE m.id = :usuarioId))
+            ORDER BY tp.activa DESC, tp.proximaEjecucion ASC
+            """)
     List<TransaccionProgramada> findByUsuarioIdOrderByProximaEjecucion(@Param("usuarioId") UUID usuarioId);
 }

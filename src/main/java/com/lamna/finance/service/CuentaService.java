@@ -3,7 +3,9 @@ package com.lamna.finance.service;
 import com.lamna.finance.dto.CrearCuentaDTO;
 import com.lamna.finance.dto.CuentaResponseDTO;
 import com.lamna.finance.entity.Cuenta;
+import com.lamna.finance.entity.TipoCuenta;
 import com.lamna.finance.entity.Usuario;
+import com.lamna.finance.exception.CuentaCompartidaException;
 import com.lamna.finance.exception.CuentaNoEncontradaException;
 import com.lamna.finance.exception.UsuarioNoEncontradoException;
 import com.lamna.finance.mapper.CuentaMapper;
@@ -14,7 +16,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Slf4j
@@ -22,6 +27,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class CuentaService {
+
+    static final String PREFIJO_CODIGO = "LMN-";
+    static final String ALFABETO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final int LONGITUD_SUFIJO_CODIGO = 6;
+    private static final int MAX_INTENTOS_CODIGO = 20;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final CuentaRepository cuentaRepository;
     private final UsuarioRepository usuarioRepository;
@@ -40,17 +51,120 @@ public class CuentaService {
                 .orElseThrow(() -> new UsuarioNoEncontradoException(usuarioId));
 
         Cuenta cuenta = cuentaMapper.toEntity(dto, usuario);
+        if (cuenta.getTipo() == TipoCuenta.CONJUNTA) {
+            cuenta.setCodigoInvitacion(generarCodigoInvitacionUnico());
+        } else {
+            cuenta.setCodigoInvitacion(null);
+        }
         Cuenta cuentaGuardada = cuentaRepository.save(cuenta);
 
-        log.info("Cuenta creada correctamente con ID: {}", cuentaGuardada.getId());
-        return cuentaMapper.toResponseDTO(cuentaGuardada);
+        log.info("Cuenta creada correctamente con ID: {} (codigo={})", cuentaGuardada.getId(),
+                cuentaGuardada.getCodigoInvitacion());
+        return cuentaMapper.toResponseDTO(cuentaGuardada, usuarioId);
     }
 
     public List<CuentaResponseDTO> listarCuentasPorUsuario(UUID usuarioId) {
-        log.debug("Listando cuentas del usuario: {}", usuarioId);
-        return cuentaRepository.findByUsuarioId(usuarioId).stream()
-                .map(cuentaMapper::toResponseDTO)
+        log.debug("Listando cuentas accesibles del usuario: {}", usuarioId);
+        return cuentaRepository.findAllAccesiblesByUsuarioId(usuarioId).stream()
+                .map(c -> cuentaMapper.toResponseDTO(c, usuarioId))
                 .toList();
+    }
+
+    public boolean usuarioTieneAcceso(UUID cuentaId, UUID usuarioId) {
+        if (cuentaId == null || usuarioId == null) {
+            return false;
+        }
+        return cuentaRepository.tieneAccesoUsuario(cuentaId, usuarioId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public CuentaResponseDTO unirseACuentaPorCodigo(String codigoRaw, UUID usuarioId) {
+        String codigo = normalizarCodigo(codigoRaw);
+        log.info("Usuario {} solicita unirse a la cuenta conjunta con código {}", usuarioId, codigo);
+
+        if (codigo.isEmpty()) {
+            throw new CuentaCompartidaException("El código de invitación no puede estar vacío");
+        }
+
+        Cuenta cuenta = cuentaRepository.findByCodigoInvitacion(codigo)
+                .orElseThrow(() -> new CuentaCompartidaException("Código de invitación no válido: " + codigo));
+
+        if (cuenta.getTipo() != TipoCuenta.CONJUNTA) {
+            throw new CuentaCompartidaException("La cuenta asociada a este código no es conjunta");
+        }
+
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new UsuarioNoEncontradoException(usuarioId));
+
+        if (esPropietario(cuenta, usuarioId) || esMiembro(cuenta, usuarioId)) {
+            throw new CuentaCompartidaException("Ya formas parte de la cuenta conjunta '" + cuenta.getNombre() + "'");
+        }
+
+        if (cuenta.getMiembros() == null) {
+            cuenta.setMiembros(new HashSet<>());
+        }
+        cuenta.getMiembros().add(usuario);
+        Cuenta guardada = cuentaRepository.save(cuenta);
+
+        log.info("Usuario {} unido correctamente a la cuenta conjunta {}", usuarioId, guardada.getId());
+        return cuentaMapper.toResponseDTO(guardada, usuarioId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void salirDeCuentaConjunta(UUID cuentaId, UUID usuarioId) {
+        log.info("Usuario {} solicita salir de la cuenta conjunta {}", usuarioId, cuentaId);
+        Cuenta cuenta = cuentaRepository.findByIdForUpdate(cuentaId)
+                .orElseThrow(() -> new CuentaNoEncontradaException(cuentaId));
+
+        if (esPropietario(cuenta, usuarioId)) {
+            throw new CuentaCompartidaException(
+                    "El creador de la cuenta no puede abandonarla; debe eliminarla si desea cerrarla");
+        }
+
+        if (!esMiembro(cuenta, usuarioId)) {
+            log.warn("Acceso denegado (IDOR): el usuario {} intentó salir de la cuenta {} sin ser miembro",
+                    usuarioId, cuentaId);
+            throw new CuentaNoEncontradaException(cuentaId);
+        }
+
+        cuenta.getMiembros().removeIf(m -> m != null && usuarioId.equals(m.getId()));
+        cuentaRepository.save(cuenta);
+        log.info("Usuario {} desvinculado de la cuenta conjunta {}", usuarioId, cuentaId);
+    }
+
+    private static boolean esPropietario(Cuenta cuenta, UUID usuarioId) {
+        return cuenta.getUsuario() != null && usuarioId != null && usuarioId.equals(cuenta.getUsuario().getId());
+    }
+
+    private static boolean esMiembro(Cuenta cuenta, UUID usuarioId) {
+        return usuarioId != null && cuenta.getMiembros() != null
+                && cuenta.getMiembros().stream().anyMatch(m -> m != null && usuarioId.equals(m.getId()));
+    }
+
+    private static String normalizarCodigo(String codigoRaw) {
+        if (codigoRaw == null) {
+            return "";
+        }
+        String limpio = codigoRaw.trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", "");
+        if (!limpio.isEmpty() && !limpio.startsWith(PREFIJO_CODIGO)) {
+            limpio = limpio.startsWith("LMN") ? PREFIJO_CODIGO + limpio.substring(3) : PREFIJO_CODIGO + limpio;
+        }
+        return limpio;
+    }
+
+    String generarCodigoInvitacionUnico() {
+        for (int intento = 0; intento < MAX_INTENTOS_CODIGO; intento++) {
+            StringBuilder sb = new StringBuilder(PREFIJO_CODIGO);
+            for (int i = 0; i < LONGITUD_SUFIJO_CODIGO; i++) {
+                sb.append(ALFABETO_CODIGO.charAt(RANDOM.nextInt(ALFABETO_CODIGO.length())));
+            }
+            String candidato = sb.toString();
+            if (!cuentaRepository.existsByCodigoInvitacion(candidato)) {
+                return candidato;
+            }
+            log.debug("Colisión de código de invitación {}, reintentando", candidato);
+        }
+        throw new CuentaCompartidaException("No se pudo generar un código de invitación único");
     }
 
     public List<CuentaResponseDTO> listarCuentasPorEmail(String email) {

@@ -9,6 +9,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -26,14 +31,39 @@ public class CuentaMapper {
     }
 
     public CuentaResponseDTO toResponseDTO(Cuenta cuenta) {
-        log.debug("Mapeando entidad Cuenta a CuentaResponseDTO: {}", cuenta.getId());
+        UUID propietarioId = cuenta.getUsuario() != null ? cuenta.getUsuario().getId() : null;
+        return toResponseDTO(cuenta, propietarioId);
+    }
+
+    public CuentaResponseDTO toResponseDTO(Cuenta cuenta, UUID usuarioActualId) {
+        log.debug("Mapeando entidad Cuenta a CuentaResponseDTO: {} (usuarioActual={})", cuenta.getId(), usuarioActualId);
+        UUID propietarioId = cuenta.getUsuario() != null ? cuenta.getUsuario().getId() : null;
+        String propietarioNombre = cuenta.getUsuario() != null ? cuenta.getUsuario().getNombre() : null;
+        boolean esPropietario = propietarioId != null && propietarioId.equals(usuarioActualId);
+
+        Set<String> nombresParticipantes = new LinkedHashSet<>();
+        if (propietarioNombre != null && !propietarioNombre.isBlank()) {
+            nombresParticipantes.add(propietarioNombre);
+        }
+        if (cuenta.getMiembros() != null) {
+            cuenta.getMiembros().stream()
+                    .filter(m -> m != null && m.getNombre() != null && !m.getNombre().isBlank())
+                    .filter(m -> propietarioId == null || !propietarioId.equals(m.getId()))
+                    .map(Usuario::getNombre)
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .forEach(nombresParticipantes::add);
+        }
+
         return CuentaResponseDTO.builder()
                 .id(cuenta.getId())
                 .nombre(cuenta.getNombre())
                 .tipo(cuenta.getTipo())
                 .saldo(cuenta.getSaldo())
-                .usuarioId(cuenta.getUsuario() != null ? cuenta.getUsuario().getId() : null)
-                .usuarioNombre(cuenta.getUsuario() != null ? cuenta.getUsuario().getNombre() : null)
+                .usuarioId(propietarioId)
+                .usuarioNombre(propietarioNombre)
+                .codigoInvitacion(cuenta.getCodigoInvitacion())
+                .esPropietario(esPropietario)
+                .participantes(List.copyOf(new ArrayList<>(nombresParticipantes)))
                 .build();
     }
 }

@@ -133,7 +133,7 @@ public class TransaccionProgramadaService {
         log.info("Creando regla programada '{}' ({} - {} · {}) para el usuario {}",
                 dto.concepto(), dto.tipo(), dto.importe(), dto.frecuencia(), usuarioId);
 
-        if (!cuentaRepository.existsByIdAndUsuarioId(dto.cuentaId(), usuarioId)) {
+        if (!cuentaRepository.tieneAccesoUsuario(dto.cuentaId(), usuarioId)) {
             log.warn("Acceso denegado (IDOR): el usuario {} intentó programar una regla en la cuenta ajena {}",
                     usuarioId, dto.cuentaId());
             throw new CuentaNoEncontradaException(dto.cuentaId());
@@ -343,9 +343,14 @@ public class TransaccionProgramadaService {
     }
 
     private boolean perteneceAUsuario(TransaccionProgramada regla, UUID usuarioId) {
-        return regla.getCuenta() != null
-                && regla.getCuenta().getUsuario() != null
-                && regla.getCuenta().getUsuario().getId().equals(usuarioId);
+        if (regla.getCuenta() == null || usuarioId == null) {
+            return false;
+        }
+        var cuenta = regla.getCuenta();
+        boolean esPropietario = cuenta.getUsuario() != null && usuarioId.equals(cuenta.getUsuario().getId());
+        boolean esMiembro = cuenta.getMiembros() != null
+                && cuenta.getMiembros().stream().anyMatch(m -> m != null && usuarioId.equals(m.getId()));
+        return esPropietario || esMiembro;
     }
 
     private TransaccionProgramadaService self() {

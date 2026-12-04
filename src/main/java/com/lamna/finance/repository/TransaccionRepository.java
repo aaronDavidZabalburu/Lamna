@@ -26,7 +26,7 @@ public interface TransaccionRepository extends JpaRepository<Transaccion, UUID> 
     @Query("""
             SELECT t FROM Transaccion t
             JOIN FETCH t.cuenta c
-            WHERE c.usuario.id = :usuarioId
+            WHERE (c.usuario.id = :usuarioId OR EXISTS (SELECT m FROM c.miembros m WHERE m.id = :usuarioId))
             ORDER BY t.fecha DESC
             """)
     List<Transaccion> findRecientesByUsuarioId(
@@ -37,7 +37,7 @@ public interface TransaccionRepository extends JpaRepository<Transaccion, UUID> 
     @Query("""
             SELECT t FROM Transaccion t
             JOIN FETCH t.cuenta c
-            WHERE c.usuario.id = :usuarioId
+            WHERE (c.usuario.id = :usuarioId OR EXISTS (SELECT m FROM c.miembros m WHERE m.id = :usuarioId))
               AND t.fecha >= :desde
               AND t.fecha < :hasta
               AND (:cuentaId IS NULL OR c.id = :cuentaId)
@@ -58,7 +58,7 @@ public interface TransaccionRepository extends JpaRepository<Transaccion, UUID> 
             SELECT t.categoria AS categoria, SUM(t.importe) AS total, COUNT(t) AS cantidad
             FROM Transaccion t
             JOIN t.cuenta c
-            WHERE c.usuario.id = :usuarioId
+            WHERE (c.usuario.id = :usuarioId OR EXISTS (SELECT m FROM c.miembros m WHERE m.id = :usuarioId))
               AND t.tipo = com.lamna.finance.entity.TipoTransaccion.GASTO
               AND t.fecha >= :desde
               AND t.fecha < :hasta
@@ -79,7 +79,7 @@ public interface TransaccionRepository extends JpaRepository<Transaccion, UUID> 
             SELECT t.tipo AS tipo, SUM(t.importe) AS total
             FROM Transaccion t
             JOIN t.cuenta c
-            WHERE c.usuario.id = :usuarioId
+            WHERE (c.usuario.id = :usuarioId OR EXISTS (SELECT m FROM c.miembros m WHERE m.id = :usuarioId))
               AND t.fecha >= :desde
               AND t.fecha < :hasta
               AND (:cuentaId IS NULL OR c.id = :cuentaId)

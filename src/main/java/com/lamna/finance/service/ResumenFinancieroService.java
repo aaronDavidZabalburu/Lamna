@@ -63,7 +63,7 @@ public class ResumenFinancieroService {
         Usuario usuario = usuarioRepository.findByEmail(emailUsuario)
                 .orElseThrow(() -> new UsuarioNoEncontradoException("Usuario no encontrado con email: " + emailUsuario));
 
-        if (cuentaId != null && !cuentaRepository.existsByIdAndUsuarioId(cuentaId, usuario.getId())) {
+        if (cuentaId != null && !cuentaRepository.tieneAccesoUsuario(cuentaId, usuario.getId())) {
             log.warn("Acceso denegado o cuenta inexistente: el usuario {} solicitó la cuenta {}", emailUsuario, cuentaId);
             throw new CuentaNoEncontradaException(cuentaId);
         }

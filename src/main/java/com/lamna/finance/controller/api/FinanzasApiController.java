@@ -7,12 +7,12 @@ import com.lamna.finance.dto.PeriodoFiltro;
 import com.lamna.finance.dto.ResumenFinancieroDTO;
 import com.lamna.finance.dto.TransaccionProgramadaResponseDTO;
 import com.lamna.finance.dto.TransaccionResponseDTO;
+import com.lamna.finance.dto.UnirseCuentaDTO;
 import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoTransaccion;
 import com.lamna.finance.entity.Usuario;
 import com.lamna.finance.exception.CuentaNoEncontradaException;
 import com.lamna.finance.exception.UsuarioNoEncontradoException;
-import com.lamna.finance.repository.CuentaRepository;
 import com.lamna.finance.repository.UsuarioRepository;
 import com.lamna.finance.service.CuentaService;
 import com.lamna.finance.service.ResumenFinancieroService;
@@ -52,7 +52,6 @@ public class FinanzasApiController {
     private final TransaccionService transaccionService;
     private final TransaccionProgramadaService transaccionProgramadaService;
     private final UsuarioRepository usuarioRepository;
-    private final CuentaRepository cuentaRepository;
 
     @GetMapping("/resumen")
     public ResponseEntity<ResumenFinancieroDTO> obtenerResumen(
@@ -81,13 +80,34 @@ public class FinanzasApiController {
         return ResponseEntity.ok(cuentaService.listarCuentasPorUsuario(usuario.getId()));
     }
 
+    @PostMapping("/cuentas/unirse")
+    public ResponseEntity<CuentaResponseDTO> unirseACuenta(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @Valid @RequestBody UnirseCuentaDTO dto
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.info("Petición REST POST /api/finanzas/cuentas/unirse para {}", usuario.getEmail());
+        return ResponseEntity.ok(cuentaService.unirseACuentaPorCodigo(dto.codigo(), usuario.getId()));
+    }
+
+    @PostMapping("/cuentas/{id}/salir")
+    public ResponseEntity<Void> salirDeCuenta(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @PathVariable UUID id
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.info("Petición REST POST /api/finanzas/cuentas/{}/salir para {}", id, usuario.getEmail());
+        cuentaService.salirDeCuentaConjunta(id, usuario.getId());
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/transacciones")
     public ResponseEntity<TransaccionResponseDTO> crearTransaccion(
             @AuthenticationPrincipal OAuth2User oauth2User,
             @Valid @RequestBody CrearTransaccionDTO dto
     ) {
         Usuario usuario = obtenerUsuario(oauth2User);
-        if (!cuentaRepository.existsByIdAndUsuarioId(dto.cuentaId(), usuario.getId())) {
+        if (!cuentaService.usuarioTieneAcceso(dto.cuentaId(), usuario.getId())) {
             log.warn("Acceso denegado (IDOR): el usuario {} intentó crear una transacción en la cuenta ajena {}",
                     usuario.getEmail(), dto.cuentaId());
             throw new CuentaNoEncontradaException(dto.cuentaId());

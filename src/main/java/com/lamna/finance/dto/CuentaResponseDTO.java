@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @Builder
@@ -24,6 +25,12 @@ public record CuentaResponseDTO(
 
         UUID usuarioId,
 
-        String usuarioNombre
+        String usuarioNombre,
+
+        String codigoInvitacion,
+
+        boolean esPropietario,
+
+        List<String> participantes
 ) {
 }
