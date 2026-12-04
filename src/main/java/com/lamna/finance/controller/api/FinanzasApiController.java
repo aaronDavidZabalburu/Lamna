@@ -1,22 +1,40 @@
 package com.lamna.finance.controller.api;
 
+import com.lamna.finance.dto.CrearTransaccionDTO;
+import com.lamna.finance.dto.CuentaResponseDTO;
 import com.lamna.finance.dto.PeriodoFiltro;
 import com.lamna.finance.dto.ResumenFinancieroDTO;
+import com.lamna.finance.dto.TransaccionResponseDTO;
 import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoTransaccion;
+import com.lamna.finance.entity.Usuario;
+import com.lamna.finance.exception.CuentaNoEncontradaException;
+import com.lamna.finance.exception.UsuarioNoEncontradoException;
+import com.lamna.finance.repository.CuentaRepository;
+import com.lamna.finance.repository.UsuarioRepository;
+import com.lamna.finance.service.CuentaService;
 import com.lamna.finance.service.ResumenFinancieroService;
+import com.lamna.finance.service.TransaccionService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -26,6 +44,10 @@ import java.util.UUID;
 public class FinanzasApiController {
 
     private final ResumenFinancieroService resumenFinancieroService;
+    private final CuentaService cuentaService;
+    private final TransaccionService transaccionService;
+    private final UsuarioRepository usuarioRepository;
+    private final CuentaRepository cuentaRepository;
 
     @GetMapping("/resumen")
     public ResponseEntity<ResumenFinancieroDTO> obtenerResumen(
@@ -43,5 +65,62 @@ public class FinanzasApiController {
         ResumenFinancieroDTO resumen = resumenFinancieroService.obtenerResumen(
                 email, periodo, fecha, cuentaId, categoria, tipo);
         return ResponseEntity.ok(resumen);
+    }
+
+    @GetMapping("/cuentas")
+    public ResponseEntity<List<CuentaResponseDTO>> listarCuentas(
+            @AuthenticationPrincipal OAuth2User oauth2User
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.debug("Petición REST GET /api/finanzas/cuentas para {}", usuario.getEmail());
+        return ResponseEntity.ok(cuentaService.listarCuentasPorUsuario(usuario.getId()));
+    }
+
+    @PostMapping("/transacciones")
+    public ResponseEntity<TransaccionResponseDTO> crearTransaccion(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @Valid @RequestBody CrearTransaccionDTO dto
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        if (!cuentaRepository.existsByIdAndUsuarioId(dto.cuentaId(), usuario.getId())) {
+            log.warn("Acceso denegado (IDOR): el usuario {} intentó crear una transacción en la cuenta ajena {}",
+                    usuario.getEmail(), dto.cuentaId());
+            throw new CuentaNoEncontradaException(dto.cuentaId());
+        }
+
+        log.debug("Petición REST POST /api/finanzas/transacciones para {} en cuenta {}",
+                usuario.getEmail(), dto.cuentaId());
+        TransaccionResponseDTO creada = transaccionService.crearTransaccion(dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(creada);
+    }
+
+    @PutMapping("/transacciones/{id}")
+    public ResponseEntity<TransaccionResponseDTO> actualizarTransaccion(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @PathVariable UUID id,
+            @Valid @RequestBody CrearTransaccionDTO dto
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.debug("Petición REST PUT /api/finanzas/transacciones/{} para {}", id, usuario.getEmail());
+        TransaccionResponseDTO actualizada = transaccionService.actualizarTransaccionDeUsuario(
+                id, usuario.getId(), dto);
+        return ResponseEntity.ok(actualizada);
+    }
+
+    @DeleteMapping("/transacciones/{id}")
+    public ResponseEntity<Void> eliminarTransaccion(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @PathVariable UUID id
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.debug("Petición REST DELETE /api/finanzas/transacciones/{} para {}", id, usuario.getEmail());
+        transaccionService.eliminarTransaccionDeUsuario(id, usuario.getId());
+        return ResponseEntity.noContent().build();
+    }
+
+    private Usuario obtenerUsuario(OAuth2User oauth2User) {
+        String email = oauth2User.getAttribute("email");
+        return usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new UsuarioNoEncontradoException("Usuario no encontrado con email: " + email));
     }
 }

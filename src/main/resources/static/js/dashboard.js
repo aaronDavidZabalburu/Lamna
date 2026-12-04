@@ -2,6 +2,8 @@
 // Lamna Dashboard · ESM Modular Frontend (Obsidiana + Azul Glaciar + Motion)
 // =========================================================================
 
+import { triggerDistortionWave } from './distortion-wave.js';
+
 const CATEGORIAS_META = {
     SUPERMERCADO: { icon: 'shopping_cart', label: 'Supermercado' },
     RESTAURANTES: { icon: 'restaurant', label: 'Restaurantes' },
@@ -48,6 +50,16 @@ function escapeHtml(texto) {
     const div = document.createElement('div');
     div.textContent = texto == null ? '' : String(texto);
     return div.innerHTML;
+}
+
+function obtenerCabecerasCsrf(extra = {}) {
+    const headers = Object.assign({}, extra);
+    const csrfTokenMeta = document.querySelector("meta[name='_csrf']");
+    const csrfHeaderMeta = document.querySelector("meta[name='_csrf_header']");
+    if (csrfTokenMeta && csrfHeaderMeta && csrfHeaderMeta.content && csrfTokenMeta.content) {
+        headers[csrfHeaderMeta.content] = csrfTokenMeta.content;
+    }
+    return headers;
 }
 
 function normalizarTexto(texto) {
@@ -151,6 +163,7 @@ const estado = {
 };
 
 const kpiValoresPrevios = {
+    saldoTotal: 0,
     ingresos: 0,
     gastos: 0,
     balanceNeto: 0
@@ -159,6 +172,10 @@ const kpiValoresPrevios = {
 let transaccionesPeriodoActual = [];
 let resumenAbortController = null;
 let flatpickrInstancia = null;
+
+// Callbacks de apertura de modales de transacción (conectados al inicializar modales)
+let abrirModalEditarTransaccion = () => {};
+let abrirModalEliminarTransaccion = () => {};
 
 // =========================================================================
 // Referencias DOM
@@ -187,6 +204,7 @@ const heroFiltroCuentaBadge = document.getElementById('hero-filtro-cuenta-badge'
 const heroFiltroCuentaNombre = document.getElementById('hero-filtro-cuenta-nombre');
 
 const cuentasCards = Array.from(document.querySelectorAll('[data-cuenta-id]'));
+const cuentasContador = document.getElementById('cuentas-contador');
 const cuentasFiltroEstado = document.getElementById('cuentas-filtro-estado');
 
 const pulsoLider = document.getElementById('pulso-lider');
@@ -346,7 +364,18 @@ function mostrarToast(mensaje, tipo = 'info', duracionMs = 4000) {
         }
         eliminado = true;
         toast.classList.add('is-leaving');
-        window.setTimeout(() => toast.remove(), 210);
+        window.setTimeout(() => {
+            toast.remove();
+            if (toastContainer.children.length === 0 && typeof toastContainer.hidePopover === 'function') {
+                try {
+                    if (toastContainer.matches(':popover-open')) {
+                        toastContainer.hidePopover();
+                    }
+                } catch (_) {
+                    // Ignorar si el navegador no soporta Popover API
+                }
+            }
+        }, 210);
     }
 
     const btnCerrar = toast.querySelector('button');
@@ -355,6 +384,16 @@ function mostrarToast(mensaje, tipo = 'info', duracionMs = 4000) {
     }
 
     toastContainer.appendChild(toast);
+    if (typeof toastContainer.showPopover === 'function') {
+        try {
+            if (toastContainer.matches(':popover-open')) {
+                toastContainer.hidePopover();
+            }
+            toastContainer.showPopover();
+        } catch (_) {
+            // Degradación limpia a posicionamiento fixed
+        }
+    }
     window.setTimeout(cerrarToast, duracionMs);
 }
 
@@ -458,6 +497,7 @@ function animarSaldoTotalInicial() {
     }
     const valor = parseFloat(kpiSaldoTotal.dataset.valor || '0');
     if (!Number.isNaN(valor)) {
+        kpiValoresPrevios.saldoTotal = valor;
         animarImporte(kpiSaldoTotal, valor, { startVal: 0, duration: 0.7 });
     }
 }
@@ -855,22 +895,27 @@ function renderizarPulsoGasto(gastosPorCategoria) {
     });
 }
 
-function crearNodoTransaccion(tx) {
+function firmaTransaccion(tx) {
+    return [tx.concepto, tx.importe, tx.tipo, tx.categoria, tx.cuentaId, tx.cuentaNombre, tx.fecha].join('|');
+}
+
+function rellenarNodoTransaccion(article, tx) {
     const meta = metaCategoria(tx.categoria);
     const esIngreso = tx.tipo === 'INGRESO';
     const colorImporte = esIngreso ? 'var(--md-positive)' : 'var(--md-negative)';
     const signo = esIngreso ? '+' : '−';
+    const idSeguro = escapeHtml(tx.id);
+    const conceptoSeguro = escapeHtml(tx.concepto);
 
-    const article = document.createElement('article');
-    article.className = 'tx-row';
-    article.dataset.txId = tx.id;
+    article.dataset.txId = String(tx.id);
+    article.dataset.txSig = firmaTransaccion(tx);
     article.innerHTML =
         '<div class="flex items-center gap-3 min-w-0">'
         + '  <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-high border border-outline-variant text-on-surface">'
         + '    <span class="material-symbols-rounded icon-sm">' + escapeHtml(meta.icon) + '</span>'
         + '  </span>'
         + '  <div class="min-w-0">'
-        + '    <p class="truncate text-xs sm:text-sm font-semibold text-on-surface">' + escapeHtml(tx.concepto) + '</p>'
+        + '    <p class="truncate text-xs sm:text-sm font-semibold text-on-surface">' + conceptoSeguro + '</p>'
         + '    <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-on-surface-variant">'
         + '      <span>' + escapeHtml(tx.cuentaNombre || 'Cuenta') + '</span>'
         + '      <span aria-hidden="true">·</span>'
@@ -878,14 +923,28 @@ function crearNodoTransaccion(tx) {
         + '    </div>'
         + '  </div>'
         + '</div>'
-        + '<div class="flex items-center gap-2.5 shrink-0">'
+        + '<div class="flex items-center gap-2 shrink-0">'
         + '  <span class="hidden md:inline-flex items-center rounded-full bg-surface-container-high border border-outline-variant px-2.5 py-0.5 text-[11px] font-medium text-on-surface-variant">'
         +      escapeHtml(meta.label)
         + '  </span>'
         + '  <p class="text-xs sm:text-sm font-bold tabular-nums" style="color:' + colorImporte + ';">'
         +      signo + escapeHtml(FORMATEADOR_NUM.format(Math.abs(Number(tx.importe) || 0))) + ' €'
         + '  </p>'
+        + '  <div class="tx-row-actions">'
+        + '    <button type="button" class="btn-tx-action" data-editar-tx-id="' + idSeguro + '" aria-label="Editar movimiento ' + conceptoSeguro + '" title="Editar movimiento">'
+        + '      <span class="material-symbols-rounded icon-xs">edit</span>'
+        + '    </button>'
+        + '    <button type="button" class="btn-tx-action btn-tx-delete" data-eliminar-tx-id="' + idSeguro + '" aria-label="Eliminar movimiento ' + conceptoSeguro + '" title="Eliminar movimiento">'
+        + '      <span class="material-symbols-rounded icon-xs">delete_outline</span>'
+        + '    </button>'
+        + '  </div>'
         + '</div>';
+}
+
+function crearNodoTransaccion(tx) {
+    const article = document.createElement('article');
+    article.className = 'tx-row';
+    rellenarNodoTransaccion(article, tx);
     return article;
 }
 
@@ -922,7 +981,7 @@ function renderizarTransacciones(transacciones) {
         feedVacio.classList.add('hidden');
     }
 
-    // Reconciliación por data-tx-id para animaciones FLIP limpias
+    // Reconciliación por data-tx-id con actualización in-place si cambió algún campo
     const existentes = new Map();
     Array.from(listaTransacciones.children).forEach((child) => {
         if (child.dataset && child.dataset.txId) {
@@ -941,7 +1000,12 @@ function renderizarTransacciones(transacciones) {
 
     lista.forEach((tx, index) => {
         const id = String(tx.id);
-        const nodo = existentes.get(id) || crearNodoTransaccion(tx);
+        let nodo = existentes.get(id);
+        if (!nodo) {
+            nodo = crearNodoTransaccion(tx);
+        } else if (nodo.dataset.txSig !== firmaTransaccion(tx)) {
+            rellenarNodoTransaccion(nodo, tx);
+        }
         const actualEnPosicion = listaTransacciones.children[index];
         if (actualEnPosicion !== nodo) {
             listaTransacciones.insertBefore(nodo, actualEnPosicion || null);
@@ -968,6 +1032,49 @@ function alternarFiltroCategoria(categoria) {
     estado.categoria = (estado.categoria === categoria) ? null : categoria;
     sincronizarControlesFiltro(false);
     cargarResumenFinanciero();
+}
+
+async function refrescarCuentasEnVivo() {
+    try {
+        const response = await fetch('/api/finanzas/cuentas', {
+            headers: { Accept: 'application/json' }
+        });
+        if (!response.ok) {
+            return;
+        }
+        const cuentas = await response.json();
+        if (!Array.isArray(cuentas)) {
+            return;
+        }
+
+        const saldoTotal = cuentas.reduce((acc, c) => acc + (Number(c.saldo) || 0), 0);
+        if (kpiSaldoTotal) {
+            animarImporte(kpiSaldoTotal, saldoTotal, {
+                startVal: kpiValoresPrevios.saldoTotal,
+                duration: 0.55
+            });
+            kpiValoresPrevios.saldoTotal = saldoTotal;
+            kpiSaldoTotal.dataset.valor = String(saldoTotal);
+        }
+
+        if (cuentasContador) {
+            cuentasContador.textContent = String(cuentas.length);
+        }
+
+        const porId = new Map(cuentas.map((c) => [String(c.id), c]));
+        cuentasCards.forEach((card) => {
+            const cuenta = porId.get(String(card.dataset.cuentaId));
+            if (!cuenta) {
+                return;
+            }
+            const saldoEl = card.querySelector('[data-cuenta-saldo]');
+            if (saldoEl) {
+                saldoEl.textContent = FORMATEADOR_NUM.format(Number(cuenta.saldo) || 0) + ' €';
+            }
+        });
+    } catch (_) {
+        // Fallback silencioso si falla el refresco de cuentas
+    }
 }
 
 async function cargarResumenFinanciero() {
@@ -1136,14 +1243,34 @@ function inicializarEventosFiltros() {
 }
 
 // =========================================================================
-// 8. Modales (Nueva cuenta, Eliminar cuenta segura, Nueva transacción + IA)
+// 8. Modales (Cuentas, CRUD Transacciones con Distortion Wave e IA)
 // =========================================================================
 function inicializarModalesYCategorizacionIA() {
     const modalCuenta = document.getElementById('modal-cuenta');
     const modalEliminarCuenta = document.getElementById('modal-eliminar-cuenta');
     const formEliminarCuenta = document.getElementById('form-eliminar-cuenta');
     const labelEliminarCuentaNombre = document.getElementById('eliminar-cuenta-nombre');
+
     const modalTransaccion = document.getElementById('modal-transaccion');
+    const modalTransaccionInner = document.getElementById('modal-transaccion-inner');
+    const formTransaccion = document.getElementById('form-transaccion');
+    const modalTransaccionTitulo = document.getElementById('modal-transaccion-titulo');
+    const modalTransaccionSubtitulo = document.getElementById('modal-transaccion-subtitulo');
+    const btnSubmitTransaccion = document.getElementById('btn-submit-transaccion');
+
+    const transaccionConfirmacion = document.getElementById('transaccion-confirmacion');
+    const txConfirmBadge = document.getElementById('tx-confirm-badge');
+    const txConfirmIconCat = document.getElementById('tx-confirm-icon-cat');
+    const txConfirmTitulo = document.getElementById('tx-confirm-titulo');
+    const txConfirmConcepto = document.getElementById('tx-confirm-concepto');
+    const txConfirmImporte = document.getElementById('tx-confirm-importe');
+    const txConfirmMeta = document.getElementById('tx-confirm-meta');
+
+    const modalEliminarTx = document.getElementById('modal-eliminar-transaccion');
+    const labelEliminarTxConcepto = document.getElementById('eliminar-tx-concepto');
+    const labelEliminarTxImporte = document.getElementById('eliminar-tx-importe');
+    const labelEliminarTxCuenta = document.getElementById('eliminar-tx-cuenta');
+    const btnConfirmarEliminarTx = document.getElementById('btn-confirmar-eliminar-tx');
 
     const btnNuevaCuenta = document.getElementById('btn-nueva-cuenta');
     const botonesEliminarCuenta = Array.from(document.querySelectorAll('[data-eliminar-cuenta-id]'));
@@ -1163,6 +1290,12 @@ function inicializarModalesYCategorizacionIA() {
 
     const FEEDBACK_BASE_CLASS = 'mt-2.5 rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed';
     let categoriaAbortController = null;
+    let transaccionEditandoId = null;
+    let transaccionEliminando = null;
+    let enviandoTransaccion = false;
+    let cancelarOndaActiva = null;
+    let confirmacionCloseTimer = null;
+    let refrescoPendienteAlCerrar = false;
 
     // Cierre común de todos los <dialog> por botón [data-close-dialog] y clic en backdrop
     document.querySelectorAll('dialog.lamna-dialog').forEach((dialog) => {
@@ -1213,12 +1346,14 @@ function inicializarModalesYCategorizacionIA() {
     }
 
     function seleccionarCategoriaModal(categoria, animarBrillo) {
-        const chipObjetivo = chipsModalCategoria.find((c) => c.dataset.modalCategoria === categoria);
+        const chipObjetivo = chipsModalCategoria.find((c) => c.dataset.modalCategoria === categoria)
+            || chipsModalCategoria.find((c) => c.dataset.modalCategoria === 'OTROS');
         if (!chipObjetivo) {
             return false;
         }
+        const categoriaFinal = chipObjetivo.dataset.modalCategoria;
         if (inputCategoria) {
-            inputCategoria.value = categoria;
+            inputCategoria.value = categoriaFinal;
         }
         chipsModalCategoria.forEach((chip) => {
             const activo = chip === chipObjetivo;
@@ -1248,6 +1383,71 @@ function inicializarModalesYCategorizacionIA() {
         if (iaCategoriaFeedback) {
             iaCategoriaFeedback.className = 'hidden ' + FEEDBACK_BASE_CLASS;
             iaCategoriaFeedback.textContent = '';
+        }
+    }
+
+    function restaurarVistaFormulario() {
+        if (cancelarOndaActiva) {
+            cancelarOndaActiva();
+            cancelarOndaActiva = null;
+        }
+        if (confirmacionCloseTimer) {
+            window.clearTimeout(confirmacionCloseTimer);
+            confirmacionCloseTimer = null;
+        }
+        enviandoTransaccion = false;
+        if (formTransaccion) {
+            formTransaccion.classList.remove('hidden');
+        }
+        if (transaccionConfirmacion) {
+            transaccionConfirmacion.classList.add('hidden');
+        }
+        if (txConfirmBadge) {
+            txConfirmBadge.classList.remove('is-confirmed');
+        }
+        if (btnSubmitTransaccion) {
+            btnSubmitTransaccion.disabled = false;
+            btnSubmitTransaccion.textContent = transaccionEditandoId ? 'Guardar cambios' : 'Registrar';
+        }
+    }
+
+    function configurarModoModalTransaccion(esEdicion) {
+        if (modalTransaccionTitulo) {
+            modalTransaccionTitulo.textContent = esEdicion ? 'Editar movimiento' : 'Nueva transacción';
+        }
+        if (modalTransaccionSubtitulo) {
+            modalTransaccionSubtitulo.textContent = esEdicion
+                ? 'El saldo de la cuenta se recalculará automáticamente'
+                : 'Registra y categoriza en segundos';
+        }
+        if (btnSubmitTransaccion) {
+            btnSubmitTransaccion.textContent = esEdicion ? 'Guardar cambios' : 'Registrar';
+        }
+    }
+
+    function prepararPantallaConfirmacion(txGuardada, esEdicion) {
+        const meta = metaCategoria(txGuardada.categoria);
+        const esIngreso = txGuardada.tipo === 'INGRESO';
+        const signo = esIngreso ? '+' : '−';
+
+        if (txConfirmIconCat) {
+            txConfirmIconCat.textContent = meta.icon;
+        }
+        if (txConfirmBadge) {
+            txConfirmBadge.classList.remove('is-confirmed');
+        }
+        if (txConfirmTitulo) {
+            txConfirmTitulo.textContent = esEdicion ? 'Movimiento actualizado' : 'Movimiento registrado';
+        }
+        if (txConfirmConcepto) {
+            txConfirmConcepto.textContent = txGuardada.concepto || '';
+        }
+        if (txConfirmImporte) {
+            txConfirmImporte.textContent = signo + FORMATEADOR_NUM.format(Math.abs(Number(txGuardada.importe) || 0)) + ' €';
+            txConfirmImporte.style.color = esIngreso ? 'var(--md-positive)' : 'var(--md-negative)';
+        }
+        if (txConfirmMeta) {
+            txConfirmMeta.textContent = (txGuardada.cuentaNombre || 'Cuenta') + ' · ' + meta.label;
         }
     }
 
@@ -1288,12 +1488,19 @@ function inicializarModalesYCategorizacionIA() {
         chip.addEventListener('click', () => seleccionarCategoriaModal(chip.dataset.modalCategoria, false));
     });
 
+    // Apertura en modo CREACIÓN (+ Nuevo gasto / + Nuevo ingreso)
     botonesAbrirTransaccion.forEach((btn) => {
         btn.addEventListener('click', () => {
             if (!modalTransaccion) {
                 return;
             }
+            transaccionEditandoId = null;
+            restaurarVistaFormulario();
             resetearFeedbackCategoria();
+            configurarModoModalTransaccion(false);
+
+            if (inputConcepto) inputConcepto.value = '';
+            if (inputImporte) inputImporte.value = '';
             seleccionarTipoModal(btn.dataset.abrirTransaccion || 'GASTO');
             seleccionarCategoriaModal('OTROS', false);
 
@@ -1311,8 +1518,290 @@ function inicializarModalesYCategorizacionIA() {
         });
     });
 
+    // Apertura en modo EDICIÓN desde botón de fila
+    abrirModalEditarTransaccion = (tx) => {
+        if (!modalTransaccion || !tx) {
+            return;
+        }
+        transaccionEditandoId = String(tx.id);
+        restaurarVistaFormulario();
+        resetearFeedbackCategoria();
+        configurarModoModalTransaccion(true);
+
+        if (selectCuenta && tx.cuentaId) {
+            selectCuenta.value = String(tx.cuentaId);
+        }
+        if (inputConcepto) {
+            inputConcepto.value = tx.concepto || '';
+        }
+        if (inputImporte) {
+            const num = Number(tx.importe);
+            inputImporte.value = Number.isNaN(num) ? '' : num.toFixed(2);
+        }
+        seleccionarTipoModal(tx.tipo || 'GASTO');
+        seleccionarCategoriaModal(tx.categoria || 'OTROS', false);
+
+        modalTransaccion.showModal();
+        if (inputConcepto) {
+            inputConcepto.focus();
+        }
+    };
+
+    // Apertura del modal de eliminación de transacción
+    abrirModalEliminarTransaccion = (tx) => {
+        if (!modalEliminarTx || !tx) {
+            return;
+        }
+        transaccionEliminando = tx;
+        const esIngreso = tx.tipo === 'INGRESO';
+        const signo = esIngreso ? '+' : '−';
+
+        if (labelEliminarTxConcepto) {
+            labelEliminarTxConcepto.textContent = tx.concepto || 'Movimiento';
+        }
+        if (labelEliminarTxImporte) {
+            labelEliminarTxImporte.textContent = signo + FORMATEADOR_NUM.format(Math.abs(Number(tx.importe) || 0)) + ' €';
+            labelEliminarTxImporte.style.color = esIngreso ? 'var(--md-positive)' : 'var(--md-negative)';
+        }
+        if (labelEliminarTxCuenta) {
+            labelEliminarTxCuenta.textContent = tx.cuentaNombre || 'Cuenta';
+        }
+        if (btnConfirmarEliminarTx) {
+            btnConfirmarEliminarTx.disabled = false;
+        }
+        modalEliminarTx.showModal();
+    };
+
+    // Delegación de eventos Editar / Eliminar en la lista de movimientos
+    if (listaTransacciones) {
+        listaTransacciones.addEventListener('click', (e) => {
+            const btnEditar = e.target.closest('[data-editar-tx-id]');
+            if (btnEditar) {
+                const id = btnEditar.dataset.editarTxId;
+                const tx = transaccionesPeriodoActual.find((item) => String(item.id) === String(id));
+                if (tx) {
+                    abrirModalEditarTransaccion(tx);
+                } else {
+                    mostrarToast('Espera un instante a que terminen de cargarse los movimientos.', 'info', 3000);
+                }
+                return;
+            }
+
+            const btnEliminar = e.target.closest('[data-eliminar-tx-id]');
+            if (btnEliminar) {
+                const id = btnEliminar.dataset.eliminarTxId;
+                const tx = transaccionesPeriodoActual.find((item) => String(item.id) === String(id));
+                if (tx) {
+                    abrirModalEliminarTransaccion(tx);
+                } else {
+                    mostrarToast('Espera un instante a que terminen de cargarse los movimientos.', 'info', 3000);
+                }
+            }
+        });
+    }
+
+    // Envío REST JSON con CSRF + efecto Distortion Wave al confirmar
+    if (formTransaccion) {
+        formTransaccion.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (enviandoTransaccion) {
+                return;
+            }
+
+            const cuentaId = selectCuenta ? selectCuenta.value : '';
+            const concepto = inputConcepto ? inputConcepto.value.trim() : '';
+            const importe = inputImporte ? parseFloat(inputImporte.value) : NaN;
+            const tipo = inputTipo ? inputTipo.value : 'GASTO';
+            const categoria = inputCategoria ? inputCategoria.value : 'OTROS';
+
+            if (!cuentaId || !concepto || Number.isNaN(importe) || importe <= 0) {
+                mostrarToast('Completa cuenta, concepto y un importe mayor que 0.', 'error', 4000);
+                return;
+            }
+
+            const esEdicion = Boolean(transaccionEditandoId);
+            const url = esEdicion
+                ? '/api/finanzas/transacciones/' + encodeURIComponent(transaccionEditandoId)
+                : '/api/finanzas/transacciones';
+            const method = esEdicion ? 'PUT' : 'POST';
+
+            enviandoTransaccion = true;
+            if (btnSubmitTransaccion) {
+                btnSubmitTransaccion.disabled = true;
+                btnSubmitTransaccion.textContent = 'Guardando...';
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: obtenerCabecerasCsrf({
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json'
+                    }),
+                    body: JSON.stringify({
+                        cuentaId: cuentaId,
+                        concepto: concepto,
+                        importe: Number(importe.toFixed(2)),
+                        tipo: tipo,
+                        categoria: categoria
+                    })
+                });
+
+                if (response.status === 401) {
+                    mostrarToast('Tu sesión ha expirado. Recarga la página para iniciar sesión.', 'error', 5000);
+                    enviandoTransaccion = false;
+                    if (btnSubmitTransaccion) {
+                        btnSubmitTransaccion.disabled = false;
+                        btnSubmitTransaccion.textContent = esEdicion ? 'Guardar cambios' : 'Registrar';
+                    }
+                    return;
+                }
+
+                if (!response.ok) {
+                    let mensajeError = esEdicion
+                        ? 'No se pudieron guardar los cambios del movimiento.'
+                        : 'No se pudo registrar el movimiento.';
+                    try {
+                        const errBody = await response.json();
+                        if (errBody && errBody.message) {
+                            mensajeError = errBody.message;
+                        }
+                    } catch (_) {
+                        // Ignorar si no es JSON
+                    }
+                    mostrarToast(mensajeError, 'error', 4800);
+                    enviandoTransaccion = false;
+                    if (btnSubmitTransaccion) {
+                        btnSubmitTransaccion.disabled = false;
+                        btnSubmitTransaccion.textContent = esEdicion ? 'Guardar cambios' : 'Registrar';
+                    }
+                    return;
+                }
+
+                const guardada = await response.json();
+                prepararPantallaConfirmacion(guardada, esEdicion);
+                refrescoPendienteAlCerrar = true;
+
+                cancelarOndaActiva = triggerDistortionWave({
+                    container: modalTransaccionInner,
+                    originButton: btnSubmitTransaccion,
+                    onPeak: () => {
+                        if (formTransaccion) {
+                            formTransaccion.classList.add('hidden');
+                        }
+                        if (transaccionConfirmacion) {
+                            transaccionConfirmacion.classList.remove('hidden');
+                        }
+                        requestAnimationFrame(() => {
+                            if (txConfirmBadge) {
+                                txConfirmBadge.classList.add('is-confirmed');
+                                if (motionAnimate) {
+                                    try {
+                                        motionAnimate(
+                                            txConfirmBadge,
+                                            { scale: [0.84, 1.06, 1] },
+                                            { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                                        );
+                                    } catch (_) {
+                                        // Fallback CSS
+                                    }
+                                }
+                            }
+                        });
+                    },
+                    onComplete: () => {
+                        cancelarOndaActiva = null;
+                        confirmacionCloseTimer = window.setTimeout(() => {
+                            confirmacionCloseTimer = null;
+                            if (modalTransaccion && modalTransaccion.open) {
+                                modalTransaccion.close();
+                            }
+                        }, 550);
+                    }
+                });
+            } catch (_) {
+                mostrarToast('Error de conexión al guardar el movimiento.', 'error', 4500);
+                enviandoTransaccion = false;
+                if (btnSubmitTransaccion) {
+                    btnSubmitTransaccion.disabled = false;
+                    btnSubmitTransaccion.textContent = esEdicion ? 'Guardar cambios' : 'Registrar';
+                }
+            }
+        });
+    }
+
     if (modalTransaccion) {
-        modalTransaccion.addEventListener('close', resetearFeedbackCategoria);
+        modalTransaccion.addEventListener('close', () => {
+            const debeRefrescar = refrescoPendienteAlCerrar;
+            refrescoPendienteAlCerrar = false;
+            restaurarVistaFormulario();
+            resetearFeedbackCategoria();
+            transaccionEditandoId = null;
+
+            if (debeRefrescar) {
+                refrescarCuentasEnVivo();
+                cargarResumenFinanciero();
+            }
+        });
+    }
+
+    // Confirmar eliminación REST DELETE /api/finanzas/transacciones/{id}
+    if (btnConfirmarEliminarTx) {
+        btnConfirmarEliminarTx.addEventListener('click', async () => {
+            if (!transaccionEliminando) {
+                return;
+            }
+            const id = transaccionEliminando.id;
+            btnConfirmarEliminarTx.disabled = true;
+
+            try {
+                const response = await fetch('/api/finanzas/transacciones/' + encodeURIComponent(id), {
+                    method: 'DELETE',
+                    headers: obtenerCabecerasCsrf({ Accept: 'application/json' })
+                });
+
+                if (response.status === 401) {
+                    mostrarToast('Tu sesión ha expirado. Recarga la página para iniciar sesión.', 'error', 5000);
+                    btnConfirmarEliminarTx.disabled = false;
+                    return;
+                }
+
+                if (!response.ok) {
+                    let mensajeError = 'No se pudo eliminar el movimiento.';
+                    try {
+                        const errBody = await response.json();
+                        if (errBody && errBody.message) {
+                            mensajeError = errBody.message;
+                        }
+                    } catch (_) {
+                        // Ignorar si no es JSON
+                    }
+                    mostrarToast(mensajeError, 'error', 5000);
+                    btnConfirmarEliminarTx.disabled = false;
+                    return;
+                }
+
+                transaccionEliminando = null;
+                if (modalEliminarTx && modalEliminarTx.open) {
+                    modalEliminarTx.close();
+                }
+                mostrarToast('Movimiento eliminado y saldo revertido.', 'success', 4000);
+                refrescarCuentasEnVivo();
+                cargarResumenFinanciero();
+            } catch (_) {
+                mostrarToast('Error de conexión al eliminar el movimiento.', 'error', 4500);
+                btnConfirmarEliminarTx.disabled = false;
+            }
+        });
+    }
+
+    if (modalEliminarTx) {
+        modalEliminarTx.addEventListener('close', () => {
+            transaccionEliminando = null;
+            if (btnConfirmarEliminarTx) {
+                btnConfirmarEliminarTx.disabled = false;
+            }
+        });
     }
 
     if (btnSugerirCategoria) {
