@@ -17,11 +17,13 @@ import com.lamna.finance.repository.TransaccionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -360,5 +362,138 @@ class TransaccionServiceTest {
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("155.50");
         verify(cuentaRepository).save(cuenta);
         verify(transaccionRepository).delete(existente);
+    }
+
+    @Test
+    void crearTransaccionConFechaSeleccionadaDebeGuardarEseDiaYNoLaFechaActual() {
+        UUID cuentaId = UUID.randomUUID();
+        LocalDate fechaSeleccionada = LocalDate.of(2026, 11, 27);
+
+        Cuenta cuenta = Cuenta.builder()
+                .id(cuentaId)
+                .nombre("Cuenta Nómina")
+                .tipo(TipoCuenta.PERSONAL)
+                .saldo(new BigDecimal("500.00"))
+                .usuario(propietario)
+                .build();
+
+        CrearTransaccionDTO dto = CrearTransaccionDTO.builder()
+                .cuentaId(cuentaId)
+                .concepto("Compra Black Friday")
+                .importe(new BigDecimal("89.90"))
+                .tipo(TipoTransaccion.GASTO)
+                .categoria(CategoriaTransaccion.ROPA)
+                .fecha(fechaSeleccionada)
+                .build();
+
+        when(cuentaRepository.findByIdForUpdate(cuentaId)).thenReturn(Optional.of(cuenta));
+        when(transaccionRepository.save(any(Transaccion.class))).thenAnswer(inv -> {
+            Transaccion tx = inv.getArgument(0);
+            tx.setId(UUID.randomUUID());
+            return tx;
+        });
+
+        TransaccionResponseDTO resultado = transaccionService.crearTransaccion(dto);
+
+        ArgumentCaptor<Transaccion> captor = ArgumentCaptor.forClass(Transaccion.class);
+        verify(transaccionRepository).save(captor.capture());
+
+        Transaccion guardada = captor.getValue();
+        assertThat(guardada.getFecha()).isNotNull();
+        assertThat(guardada.getFecha().toLocalDate()).isEqualTo(fechaSeleccionada);
+        assertThat(resultado.fecha().toLocalDate()).isEqualTo(fechaSeleccionada);
+        assertThat(cuenta.getSaldo()).isEqualByComparingTo("410.10");
+    }
+
+    @Test
+    void actualizarTransaccionConNuevaFechaDebeCambiarElDiaConservandoHoraOriginal() {
+        UUID cuentaId = UUID.randomUUID();
+        UUID txId = UUID.randomUUID();
+        LocalDateTime fechaOriginal = LocalDateTime.of(2026, 4, 10, 14, 35, 22);
+        LocalDate nuevaFecha = LocalDate.of(2026, 11, 27);
+
+        Cuenta cuenta = Cuenta.builder()
+                .id(cuentaId)
+                .nombre("Cuenta Diaria")
+                .tipo(TipoCuenta.PERSONAL)
+                .saldo(new BigDecimal("300.00"))
+                .usuario(propietario)
+                .build();
+
+        Transaccion existente = Transaccion.builder()
+                .id(txId)
+                .concepto("Supermercado")
+                .importe(new BigDecimal("45.00"))
+                .tipo(TipoTransaccion.GASTO)
+                .categoria(CategoriaTransaccion.SUPERMERCADO)
+                .fecha(fechaOriginal)
+                .cuenta(cuenta)
+                .build();
+
+        CrearTransaccionDTO dto = CrearTransaccionDTO.builder()
+                .cuentaId(cuentaId)
+                .concepto("Supermercado semanal")
+                .importe(new BigDecimal("45.00"))
+                .tipo(TipoTransaccion.GASTO)
+                .categoria(CategoriaTransaccion.SUPERMERCADO)
+                .fecha(nuevaFecha)
+                .build();
+
+        when(transaccionRepository.findById(txId)).thenReturn(Optional.of(existente));
+        when(cuentaRepository.findByIdForUpdate(cuentaId)).thenReturn(Optional.of(cuenta));
+        when(transaccionRepository.save(any(Transaccion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TransaccionResponseDTO resultado = transaccionService.actualizarTransaccionDeUsuario(
+                txId, propietario.getId(), dto);
+
+        LocalDateTime esperada = LocalDateTime.of(2026, 11, 27, 14, 35, 22);
+        assertThat(existente.getFecha()).isEqualTo(esperada);
+        assertThat(resultado.fecha()).isEqualTo(esperada);
+        assertThat(cuenta.getSaldo()).isEqualByComparingTo("300.00");
+        verify(transaccionRepository).save(existente);
+    }
+
+    @Test
+    void actualizarTransaccionSinFechaDebeMantenerIntactaLaFechaOriginal() {
+        UUID cuentaId = UUID.randomUUID();
+        UUID txId = UUID.randomUUID();
+        LocalDateTime fechaOriginal = LocalDateTime.of(2026, 4, 10, 9, 15, 0);
+
+        Cuenta cuenta = Cuenta.builder()
+                .id(cuentaId)
+                .nombre("Cuenta Diaria")
+                .tipo(TipoCuenta.PERSONAL)
+                .saldo(new BigDecimal("300.00"))
+                .usuario(propietario)
+                .build();
+
+        Transaccion existente = Transaccion.builder()
+                .id(txId)
+                .concepto("Café")
+                .importe(new BigDecimal("3.50"))
+                .tipo(TipoTransaccion.GASTO)
+                .categoria(CategoriaTransaccion.RESTAURANTES)
+                .fecha(fechaOriginal)
+                .cuenta(cuenta)
+                .build();
+
+        CrearTransaccionDTO dto = CrearTransaccionDTO.builder()
+                .cuentaId(cuentaId)
+                .concepto("Café con leche")
+                .importe(new BigDecimal("3.50"))
+                .tipo(TipoTransaccion.GASTO)
+                .categoria(CategoriaTransaccion.RESTAURANTES)
+                .fecha(null)
+                .build();
+
+        when(transaccionRepository.findById(txId)).thenReturn(Optional.of(existente));
+        when(cuentaRepository.findByIdForUpdate(cuentaId)).thenReturn(Optional.of(cuenta));
+        when(transaccionRepository.save(any(Transaccion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TransaccionResponseDTO resultado = transaccionService.actualizarTransaccionDeUsuario(
+                txId, propietario.getId(), dto);
+
+        assertThat(existente.getFecha()).isEqualTo(fechaOriginal);
+        assertThat(resultado.fecha()).isEqualTo(fechaOriginal);
     }
 }

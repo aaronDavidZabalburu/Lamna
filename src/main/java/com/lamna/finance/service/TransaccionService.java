@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -215,6 +216,12 @@ public class TransaccionService {
         transaccion.setImporte(dto.importe());
         transaccion.setTipo(dto.tipo());
         transaccion.setCategoria(dto.categoria() != null ? dto.categoria() : CategoriaTransaccion.OTROS);
+        if (dto.fecha() != null) {
+            LocalTime horaOriginal = transaccion.getFecha() != null
+                    ? transaccion.getFecha().toLocalTime()
+                    : LocalTime.now();
+            transaccion.setFecha(dto.fecha().atTime(horaOriginal));
+        }
 
         Transaccion actualizada = transaccionRepository.save(transaccion);
         log.info("Transacción {} actualizada correctamente por el usuario {}", transaccionId, usuarioId);

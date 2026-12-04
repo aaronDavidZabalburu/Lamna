@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 @Slf4j
 @Component
@@ -18,12 +19,15 @@ public class TransaccionMapper {
 
     public Transaccion toEntity(CrearTransaccionDTO dto, Cuenta cuenta) {
         log.debug("Mapeando CrearTransaccionDTO a entidad Transaccion: {}", dto.concepto());
+        LocalDateTime fechaTransaccion = dto.fecha() != null
+                ? dto.fecha().atTime(LocalTime.now())
+                : LocalDateTime.now();
         return Transaccion.builder()
                 .concepto(dto.concepto())
                 .importe(dto.importe())
                 .tipo(dto.tipo())
                 .categoria(dto.categoria() != null ? dto.categoria() : CategoriaTransaccion.OTROS)
-                .fecha(LocalDateTime.now())
+                .fecha(fechaTransaccion)
                 .cuenta(cuenta)
                 .build();
     }

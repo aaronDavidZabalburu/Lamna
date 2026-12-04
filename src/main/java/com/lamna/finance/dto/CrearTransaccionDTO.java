@@ -7,8 +7,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.Builder;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Builder
@@ -27,6 +29,9 @@ public record CrearTransaccionDTO(
         @NotNull(message = "El tipo de transacción es obligatorio")
         TipoTransaccion tipo,
 
-        CategoriaTransaccion categoria
+        CategoriaTransaccion categoria,
+
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        LocalDate fecha
 ) {
 }

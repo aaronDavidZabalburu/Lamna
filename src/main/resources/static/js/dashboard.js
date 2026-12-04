@@ -1275,6 +1275,9 @@ function inicializarModalesYCategorizacionIA() {
     const selectCuenta = document.getElementById('transaccion-cuenta');
     const inputImporte = document.getElementById('transaccion-importe');
     const inputConcepto = document.getElementById('transaccion-concepto');
+    const inputFecha = document.getElementById('transaccion-fecha');
+    const fechaAviso = document.getElementById('transaccion-fecha-aviso');
+    const fechaAvisoTexto = document.getElementById('transaccion-fecha-aviso-texto');
     const inputCategoria = document.getElementById('transaccion-categoria');
     const botonesModalTipo = Array.from(document.querySelectorAll('[data-modal-tipo]'));
     const chipsModalCategoria = Array.from(document.querySelectorAll('[data-modal-categoria]'));
@@ -1286,6 +1289,7 @@ function inicializarModalesYCategorizacionIA() {
     const FEEDBACK_BASE_CLASS = 'mt-2.5 rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed';
     let categoriaAbortController = null;
     let transaccionEditandoId = null;
+    let fechaOriginalEdicion = null;
     let transaccionEliminando = null;
     let enviandoTransaccion = false;
     let cancelarOndaActiva = null;
@@ -1420,6 +1424,44 @@ function inicializarModalesYCategorizacionIA() {
         }
     }
 
+    function formatearFechaCortaModal(iso) {
+        if (!iso || iso.length < 10) {
+            return '';
+        }
+        const d = parsearFechaISO(iso.substring(0, 10));
+        return String(d.getDate()).padStart(2, '0') + ' ' + MESES_CORTOS[d.getMonth()] + ' ' + d.getFullYear();
+    }
+
+    function actualizarAvisoFechaModal() {
+        if (!fechaAviso || !fechaAvisoTexto || !inputFecha) {
+            return;
+        }
+        const hoyISO = formatearFechaISO(new Date());
+        const fechaValor = inputFecha.value || '';
+        const esEdicion = Boolean(transaccionEditandoId);
+
+        if (!fechaValor) {
+            fechaAviso.classList.add('hidden');
+            return;
+        }
+
+        if (!esEdicion && fechaValor !== hoyISO) {
+            fechaAvisoTexto.textContent = fechaValor === estado.fecha
+                ? 'Se registrará con la fecha del calendario seleccionado'
+                : 'Se registrará con fecha ' + formatearFechaCortaModal(fechaValor);
+            fechaAviso.classList.remove('hidden');
+            return;
+        }
+
+        if (esEdicion && fechaOriginalEdicion && fechaValor !== fechaOriginalEdicion) {
+            fechaAvisoTexto.textContent = 'Se cambiará la fecha al ' + formatearFechaCortaModal(fechaValor);
+            fechaAviso.classList.remove('hidden');
+            return;
+        }
+
+        fechaAviso.classList.add('hidden');
+    }
+
     function prepararPantallaConfirmacion(txGuardada, esEdicion) {
         const meta = metaCategoria(txGuardada.categoria);
         const esIngreso = txGuardada.tipo === 'INGRESO';
@@ -1442,7 +1484,10 @@ function inicializarModalesYCategorizacionIA() {
             txConfirmImporte.style.color = esIngreso ? 'var(--md-positive)' : 'var(--md-negative)';
         }
         if (txConfirmMeta) {
-            txConfirmMeta.textContent = (txGuardada.cuentaNombre || 'Cuenta') + ' · ' + meta.label;
+            const fechaConfirm = typeof txGuardada.fecha === 'string' && txGuardada.fecha.length >= 10
+                ? ' · ' + formatearFechaCortaModal(txGuardada.fecha)
+                : '';
+            txConfirmMeta.textContent = (txGuardada.cuentaNombre || 'Cuenta') + ' · ' + meta.label + fechaConfirm;
         }
     }
 
@@ -1475,6 +1520,11 @@ function inicializarModalesYCategorizacionIA() {
         iaCategoriaFeedback.textContent = mensaje;
     }
 
+    if (inputFecha) {
+        inputFecha.addEventListener('change', actualizarAvisoFechaModal);
+        inputFecha.addEventListener('input', actualizarAvisoFechaModal);
+    }
+
     botonesModalTipo.forEach((btn) => {
         btn.addEventListener('click', () => seleccionarTipoModal(btn.dataset.modalTipo));
     });
@@ -1490,12 +1540,17 @@ function inicializarModalesYCategorizacionIA() {
                 return;
             }
             transaccionEditandoId = null;
+            fechaOriginalEdicion = null;
             restaurarVistaFormulario();
             resetearFeedbackCategoria();
             configurarModoModalTransaccion(false);
 
             if (inputConcepto) inputConcepto.value = '';
             if (inputImporte) inputImporte.value = '';
+            if (inputFecha) {
+                inputFecha.value = estado.fecha || formatearFechaISO(new Date());
+            }
+            actualizarAvisoFechaModal();
             seleccionarTipoModal(btn.dataset.abrirTransaccion || 'GASTO');
             seleccionarCategoriaModal('OTROS', false);
 
@@ -1533,6 +1588,14 @@ function inicializarModalesYCategorizacionIA() {
             const num = Number(tx.importe);
             inputImporte.value = Number.isNaN(num) ? '' : num.toFixed(2);
         }
+        const fechaTxISO = (typeof tx.fecha === 'string' && tx.fecha.length >= 10)
+            ? tx.fecha.substring(0, 10)
+            : (estado.fecha || formatearFechaISO(new Date()));
+        fechaOriginalEdicion = fechaTxISO;
+        if (inputFecha) {
+            inputFecha.value = fechaTxISO;
+        }
+        actualizarAvisoFechaModal();
         seleccionarTipoModal(tx.tipo || 'GASTO');
         seleccionarCategoriaModal(tx.categoria || 'OTROS', false);
 
@@ -1608,6 +1671,7 @@ function inicializarModalesYCategorizacionIA() {
             const importe = inputImporte ? parseFloat(inputImporte.value) : NaN;
             const tipo = inputTipo ? inputTipo.value : 'GASTO';
             const categoria = inputCategoria ? inputCategoria.value : 'OTROS';
+            const fecha = (inputFecha && inputFecha.value) ? inputFecha.value : estado.fecha;
 
             if (!cuentaId || !concepto || Number.isNaN(importe) || importe <= 0) {
                 mostrarToast('Completa cuenta, concepto y un importe mayor que 0.', 'error', 4000);
@@ -1638,7 +1702,8 @@ function inicializarModalesYCategorizacionIA() {
                         concepto: concepto,
                         importe: Number(importe.toFixed(2)),
                         tipo: tipo,
-                        categoria: categoria
+                        categoria: categoria,
+                        fecha: fecha
                     })
                 });
 
@@ -1732,6 +1797,10 @@ function inicializarModalesYCategorizacionIA() {
             restaurarVistaFormulario();
             resetearFeedbackCategoria();
             transaccionEditandoId = null;
+            fechaOriginalEdicion = null;
+            if (fechaAviso) {
+                fechaAviso.classList.add('hidden');
+            }
 
             if (debeRefrescar) {
                 refrescarCuentasEnVivo();
