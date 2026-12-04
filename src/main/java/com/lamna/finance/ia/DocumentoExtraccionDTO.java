@@ -1,6 +1,5 @@
 package com.lamna.finance.ia;
 
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoTransaccion;
 import lombok.Builder;
 
@@ -17,7 +16,7 @@ public record DocumentoExtraccionDTO(
         String concepto,
         BigDecimal importe,
         TipoTransaccion tipo,
-        CategoriaTransaccion categoria,
+        String categoria,
         LocalDate fechaDetectada,
         double nivelConfianza,
         String justificacion

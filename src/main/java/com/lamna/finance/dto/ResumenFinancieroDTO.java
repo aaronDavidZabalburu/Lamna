@@ -34,6 +34,9 @@ public record ResumenFinancieroDTO(
         @NotNull
         BigDecimal balanceNeto,
 
+        @PositiveOrZero
+        long movimientosHoy,
+
         @NotNull
         List<@Valid GastoPorCategoriaDTO> gastosPorCategoria,
 

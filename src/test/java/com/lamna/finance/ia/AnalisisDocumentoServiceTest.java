@@ -2,10 +2,14 @@ package com.lamna.finance.ia;
 
 import com.lamna.chat.routing.ModelRouter;
 import com.lamna.chat.routing.ProveedorNoDisponibleException;
-import com.lamna.chat.routing.TaskType;
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoTransaccion;
 import com.lamna.finance.exception.DocumentoInvalidoException;
+import com.lamna.finance.repository.CategoriaUsuarioRepository;
+import com.lamna.finance.repository.CuentaRepository;
+import com.lamna.finance.repository.TransaccionProgramadaRepository;
+import com.lamna.finance.repository.TransaccionRepository;
+import com.lamna.finance.repository.UsuarioRepository;
+import com.lamna.finance.service.CategoriaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,9 +17,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +34,10 @@ import static org.mockito.Mockito.when;
 class AnalisisDocumentoServiceTest {
 
     @Mock
-    private ModelRouter modelRouter;
+    private ChatClient chatClientSimple;
+
+    @Mock
+    private ChatClient ollamaStateless;
 
     @Mock
     private ChatClient geminiStateless;
@@ -39,11 +48,41 @@ class AnalisisDocumentoServiceTest {
     @Mock
     private ChatClient.CallResponseSpec callSpec;
 
+    @Mock
+    private CategoriaUsuarioRepository categoriaUsuarioRepository;
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private CuentaRepository cuentaRepository;
+
+    @Mock
+    private TransaccionRepository transaccionRepository;
+
+    @Mock
+    private TransaccionProgramadaRepository transaccionProgramadaRepository;
+
+    private CategoriaService categoriaService;
     private AnalisisDocumentoService service;
 
     @BeforeEach
     void setUp() {
-        service = new AnalisisDocumentoService(modelRouter);
+        ModelRouter modelRouter = new ModelRouter(
+                chatClientSimple,
+                Optional.empty(),
+                ollamaStateless,
+                Optional.of(geminiStateless)
+        );
+        ReflectionTestUtils.invokeMethod(modelRouter, "registrarClientes");
+        categoriaService = new CategoriaService(
+                categoriaUsuarioRepository,
+                usuarioRepository,
+                cuentaRepository,
+                transaccionRepository,
+                transaccionProgramadaRepository
+        );
+        service = new AnalisisDocumentoService(modelRouter, categoriaService);
     }
 
     @Test
@@ -56,13 +95,12 @@ class AnalisisDocumentoServiceTest {
                 .concepto("  Mercadona Compra Semanal  ")
                 .importe(new BigDecimal("-42.5"))
                 .tipo(TipoTransaccion.GASTO)
-                .categoria(CategoriaTransaccion.SUPERMERCADO)
+                .categoria("SUPERMERCADO")
                 .fechaDetectada(LocalDate.now().minusDays(2))
                 .nivelConfianza(0.94)
                 .justificacion("Ticket de supermercado con total claro.")
                 .build();
 
-        when(modelRouter.getCliente(TaskType.ANALIZAR_DOCUMENTO)).thenReturn(geminiStateless);
         when(geminiStateless.prompt()).thenReturn(requestSpec);
         when(requestSpec.system(anyString())).thenReturn(requestSpec);
         when(requestSpec.user(any(Consumer.class))).thenReturn(requestSpec);
@@ -74,7 +112,7 @@ class AnalisisDocumentoServiceTest {
         assertThat(resultado.esDocumentoFinanciero()).isTrue();
         assertThat(resultado.concepto()).isEqualTo("Mercadona Compra Semanal");
         assertThat(resultado.importe()).isEqualByComparingTo("42.50");
-        assertThat(resultado.categoria()).isEqualTo(CategoriaTransaccion.SUPERMERCADO);
+        assertThat(resultado.categoria()).isEqualTo("SUPERMERCADO");
         assertThat(resultado.fechaDetectada()).isEqualTo(LocalDate.now().minusDays(2));
         assertThat(resultado.nivelConfianza()).isEqualTo(0.94);
     }
@@ -90,13 +128,12 @@ class AnalisisDocumentoServiceTest {
                 .concepto("Alquiler")
                 .importe(new BigDecimal("950.00"))
                 .tipo(TipoTransaccion.GASTO)
-                .categoria(CategoriaTransaccion.HOGAR)
+                .categoria("HOGAR")
                 .fechaDetectada(fechaFutura)
                 .nivelConfianza(1.4)
                 .justificacion("Recibo de alquiler.")
                 .build();
 
-        when(modelRouter.getCliente(TaskType.ANALIZAR_DOCUMENTO)).thenReturn(geminiStateless);
         when(geminiStateless.prompt()).thenReturn(requestSpec);
         when(requestSpec.system(anyString())).thenReturn(requestSpec);
         when(requestSpec.user(any(Consumer.class))).thenReturn(requestSpec);
@@ -124,12 +161,17 @@ class AnalisisDocumentoServiceTest {
 
     @Test
     void analizarDocumentoDebeLanzarProveedorNoDisponibleCuandoNoHayGemini() {
-        when(modelRouter.getCliente(TaskType.ANALIZAR_DOCUMENTO))
-                .thenThrow(new ProveedorNoDisponibleException(TaskType.ANALIZAR_DOCUMENTO));
+        ModelRouter routerSinGemini = new ModelRouter(
+                chatClientSimple,
+                Optional.empty(),
+                ollamaStateless,
+                Optional.empty()
+        );
+        AnalisisDocumentoService serviceSinGemini = new AnalisisDocumentoService(routerSinGemini, categoriaService);
 
         MockMultipartFile png = new MockMultipartFile("archivo", "ticket.png", "image/png", new byte[]{1, 2});
 
-        assertThatThrownBy(() -> service.analizarDocumento(png))
+        assertThatThrownBy(() -> serviceSinGemini.analizarDocumento(png))
                 .isInstanceOf(ProveedorNoDisponibleException.class);
     }
 }

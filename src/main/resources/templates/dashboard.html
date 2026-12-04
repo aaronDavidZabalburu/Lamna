@@ -5,8 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Panel financiero de Lamna: saldos, filtros por periodo, pulso de gasto, movimientos y asesor financiero IA.">
+    <meta name="theme-color" content="#0B0C0E">
     <meta name="_csrf" th:content="${_csrf.token}" />
     <meta name="_csrf_header" th:content="${_csrf.headerName}" />
+    <link rel="manifest" th:href="@{/manifest.json}" href="/manifest.json">
     <title>Lamna · Panel financiero</title>
 
     <!-- Detección síncrona de tema sin FOUC -->
@@ -60,8 +62,8 @@
 </head>
 
 <body class="min-h-screen bg-surface text-on-surface"
-      th:with="catIcons=${ {'SUPERMERCADO':'shopping_cart','RESTAURANTES':'restaurant','HOGAR':'home','TRANSPORTE':'directions_car','OCIO':'confirmation_number','SALUD':'medical_services','SUSCRIPCIONES':'subscriptions','ROPA':'checkroom','NOMINA':'payments','AHORRO':'savings','OTROS':'category'} },
-               catLabels=${ {'SUPERMERCADO':'Supermercado','RESTAURANTES':'Restaurantes','HOGAR':'Hogar','TRANSPORTE':'Transporte','OCIO':'Ocio','SALUD':'Salud','SUSCRIPCIONES':'Suscripciones','ROPA':'Ropa','NOMINA':'Nómina','AHORRO':'Ahorro','OTROS':'Otros'} }">
+      th:with="catIcons=${ {'SUPERMERCADO':'shopping_cart','RESTAURANTES':'restaurant','HOGAR':'home','TRANSPORTE':'directions_car','OCIO':'confirmation_number','SALUD':'medical_services','SUSCRIPCIONES':'subscriptions','ROPA':'checkroom','NOMINA':'payments','AHORRO':'savings','OTROS':'more_horiz','TRANSFERENCIA':'swap_horiz'} },
+               catLabels=${ {'SUPERMERCADO':'Supermercado','RESTAURANTES':'Restaurantes','HOGAR':'Hogar','TRANSPORTE':'Transporte','OCIO':'Ocio','SALUD':'Salud','SUSCRIPCIONES':'Suscripciones','ROPA':'Ropa','NOMINA':'Nómina','AHORRO':'Ahorro','OTROS':'Otros','TRANSFERENCIA':'Transferencia'} }">
 
     <!-- Datos flash para Toasts flotantes -->
     <div id="flash-data" class="hidden"
@@ -86,8 +88,65 @@
                         <span class="text-[15px] font-semibold tracking-tight">Lamna</span>
                     </a>
 
-                    <!-- Derecha: Tema, Asesor IA, Avatar y Salida -->
+                    <!-- Derecha: Notificaciones, Tema, Asesor IA, Avatar y Salida -->
                     <div class="flex items-center gap-1.5 lg:order-3">
+                        <!-- Campana de Notificaciones + Popover Recordatorio Nocturno -->
+                        <div id="notif-popover-wrap" class="relative">
+                            <button id="btn-notificaciones" type="button" class="btn-icon-pill relative"
+                                    aria-label="Recordatorio nocturno y avisos"
+                                    title="Recordatorio nocturno"
+                                    aria-haspopup="true" aria-expanded="false" aria-controls="popover-notificaciones">
+                                <span class="material-symbols-rounded icon-sm">notifications</span>
+                                <span id="notif-badge-dot" class="notif-badge-dot hidden" aria-hidden="true"></span>
+                            </button>
+
+                            <div id="popover-notificaciones" class="notif-popover hidden" role="dialog" aria-label="Recordatorio nocturno diario">
+                                <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-outline-variant">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                                            <span class="material-symbols-rounded icon-xs">bedtime</span>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-semibold text-on-surface truncate">Recordatorio nocturno</p>
+                                            <p id="notif-estado-hoy" class="text-[11px] text-on-surface-variant truncate">Comprobando actividad de hoy...</p>
+                                        </div>
+                                    </div>
+                                    <label class="lamna-switch" aria-label="Activar recordatorio nocturno diario">
+                                        <input type="checkbox" id="notif-recordatorio-toggle">
+                                        <span class="lamna-switch-track"></span>
+                                    </label>
+                                </div>
+
+                                <div class="mt-3 space-y-3">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <label for="notif-recordatorio-hora" class="text-[11px] font-medium text-on-surface-variant">
+                                            Hora del aviso diario
+                                        </label>
+                                        <input type="time" id="notif-recordatorio-hora" value="21:30"
+                                               class="m3-input w-28 py-1 px-2.5 text-xs text-center tabular-nums">
+                                    </div>
+
+                                    <p id="notif-permiso-aviso" class="text-[11px] leading-relaxed text-on-surface-variant">
+                                        Si no registras ningún movimiento durante el día, te avisaremos a la hora configurada.
+                                    </p>
+
+                                    <div class="flex items-center gap-1.5 pt-0.5">
+                                        <button id="btn-probar-recordatorio" type="button"
+                                                class="btn-pill btn-pill-tonal flex-1 h-8 px-2.5 text-[11px]">
+                                            <span class="material-symbols-rounded icon-xs">notifications_active</span>
+                                            <span>Probar aviso</span>
+                                        </button>
+                                        <button id="btn-registrar-gasto-hoy" type="button"
+                                                th:disabled="${#lists.isEmpty(cuentas)}"
+                                                class="btn-pill btn-pill-primary flex-1 h-8 px-2.5 text-[11px]">
+                                            <span class="material-symbols-rounded icon-xs">add</span>
+                                            <span>Gasto de hoy</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <button id="btn-toggle-tema" type="button" class="btn-icon-pill"
                                 aria-label="Cambiar tema">
                             <span id="icono-tema" class="material-symbols-rounded icon-sm">dark_mode</span>
@@ -160,11 +219,36 @@
 
             </div>
         </nav>
+
+        <!-- Selector principal de vista con indicador deslizante (Resumen | Movimientos) -->
+        <div class="mt-2.5 flex items-center justify-center">
+            <div id="segmented-vista" class="segmented-control shadow-sm" role="tablist" aria-label="Vista principal del panel">
+                <span class="segmented-indicator" aria-hidden="true"></span>
+                <button type="button" id="tab-vista-resumen" role="tab"
+                        class="segmented-btn is-active inline-flex items-center gap-1.5 px-4 py-1.5"
+                        data-vista-principal="resumen" aria-selected="true" aria-pressed="true" aria-controls="vista-resumen">
+                    <span class="material-symbols-rounded icon-xs">dashboard</span>
+                    <span>Resumen</span>
+                </button>
+                <button type="button" id="tab-vista-movimientos" role="tab"
+                        class="segmented-btn inline-flex items-center gap-1.5 px-4 py-1.5"
+                        data-vista-principal="movimientos" aria-selected="false" aria-pressed="false" aria-controls="vista-movimientos">
+                    <span class="material-symbols-rounded icon-xs">receipt_long</span>
+                    <span>Movimientos</span>
+                    <span id="tab-movimientos-count" class="segmented-btn-badge tabular-nums"
+                          th:text="${#lists.size(transacciones)}">0</span>
+                </button>
+            </div>
+        </div>
     </header>
 
     <!-- Bento Grid Compacto (12 columnas, gap-3) -->
     <main id="dashboard-bento" class="mx-auto max-w-7xl px-3 sm:px-5 pt-4 pb-10">
-        <div class="grid grid-cols-12 gap-3">
+
+        <!-- ================================================================
+             PESTAÑA 1 · RESUMEN (Ejecutivo y limpio)
+             ================================================================ -->
+        <div id="vista-resumen" role="tabpanel" aria-labelledby="tab-vista-resumen" class="grid grid-cols-12 gap-3">
 
             <!-- Fila 1A · Balance Total + KPIs del Periodo (lg:col-span-8) -->
             <section class="bento-card col-span-12 lg:col-span-8 p-4 sm:p-[18px] flex flex-col justify-between gap-4">
@@ -227,66 +311,84 @@
                 </div>
             </section>
 
-            <!-- Fila 1B · Acciones Rápidas en stack vertical compacto (lg:col-span-4) -->
+            <!-- Fila 1B · Acciones Rápidas compactas (lg:col-span-4) -->
             <section class="bento-card col-span-12 lg:col-span-4 p-4 sm:p-[18px] flex flex-col justify-between gap-3">
                 <div class="flex items-center justify-between">
                     <div>
                         <h2 class="text-sm font-semibold tracking-tight text-on-surface">Acciones rápidas</h2>
-                        <p class="text-[11px] text-on-surface-variant">Registra movimientos al instante</p>
+                        <p class="text-[11px] text-on-surface-variant">Opera y organiza al instante</p>
                     </div>
                     <span class="material-symbols-rounded icon-sm text-accent">bolt</span>
                 </div>
 
-                <div class="flex flex-col gap-2">
+                <div class="grid grid-cols-2 gap-2">
                     <button id="btn-nuevo-gasto" type="button"
                             data-abrir-transaccion="GASTO"
                             th:disabled="${#lists.isEmpty(cuentas)}"
-                            class="btn-pill btn-pill-primary w-full justify-between px-4 py-2.5 text-xs">
-                        <span class="inline-flex items-center gap-2">
-                            <span class="material-symbols-rounded icon-sm">remove</span>
-                            <span>Nuevo gasto</span>
+                            class="btn-pill btn-pill-primary w-full justify-between px-3.5 py-2.5 text-xs">
+                        <span class="inline-flex items-center gap-1.5 min-w-0">
+                            <span class="material-symbols-rounded icon-sm shrink-0">remove</span>
+                            <span class="truncate">Gasto</span>
                         </span>
-                        <span class="material-symbols-rounded icon-xs opacity-60">arrow_forward</span>
+                        <span class="material-symbols-rounded icon-xs opacity-60 shrink-0">add</span>
                     </button>
 
                     <button id="btn-nuevo-ingreso" type="button"
                             data-abrir-transaccion="INGRESO"
                             th:disabled="${#lists.isEmpty(cuentas)}"
-                            class="btn-pill btn-pill-tonal w-full justify-between px-4 py-2.5 text-xs">
-                        <span class="inline-flex items-center gap-2">
-                            <span class="material-symbols-rounded icon-sm" style="color: var(--md-positive);">add</span>
-                            <span>Nuevo ingreso</span>
+                            class="btn-pill btn-pill-tonal w-full justify-between px-3.5 py-2.5 text-xs">
+                        <span class="inline-flex items-center gap-1.5 min-w-0">
+                            <span class="material-symbols-rounded icon-sm shrink-0" style="color: var(--md-positive);">add</span>
+                            <span class="truncate">Ingreso</span>
                         </span>
-                        <span class="material-symbols-rounded icon-xs opacity-50">arrow_forward</span>
+                        <span class="material-symbols-rounded icon-xs opacity-50 shrink-0">south_west</span>
                     </button>
 
-                    <div class="grid grid-cols-2 gap-2">
-                        <button id="btn-nueva-cuenta" type="button"
-                                class="btn-pill btn-pill-ghost w-full justify-between px-3.5 py-2 text-xs border border-outline-variant">
-                            <span class="inline-flex items-center gap-1.5 min-w-0">
-                                <span class="material-symbols-rounded icon-sm text-accent shrink-0">account_balance</span>
-                                <span class="truncate">Nueva cuenta</span>
-                            </span>
-                            <span class="material-symbols-rounded icon-xs opacity-50 shrink-0">add</span>
-                        </button>
+                    <button id="btn-nueva-transferencia" type="button"
+                            th:disabled="${#lists.size(cuentas) < 2}"
+                            title="Transferir saldo entre dos de tus cuentas"
+                            class="btn-pill btn-pill-accent w-full justify-between px-3.5 py-2 text-xs">
+                        <span class="inline-flex items-center gap-1.5 min-w-0">
+                            <span class="material-symbols-rounded icon-sm shrink-0">swap_horiz</span>
+                            <span class="truncate">Transferir</span>
+                        </span>
+                        <span class="material-symbols-rounded icon-xs opacity-70 shrink-0">arrow_forward</span>
+                    </button>
 
-                        <button id="btn-abrir-programadas" type="button"
-                                class="btn-pill btn-pill-ghost w-full justify-between px-3.5 py-2 text-xs border border-outline-variant">
-                            <span class="inline-flex items-center gap-1.5 min-w-0">
-                                <span class="material-symbols-rounded icon-sm text-accent shrink-0">event_repeat</span>
-                                <span class="truncate">Programados</span>
-                            </span>
-                            <span id="programadas-badge"
-                                  class="rounded-full bg-accent-soft text-accent px-1.5 py-0.5 text-[10px] font-bold tabular-nums shrink-0"
-                                  th:text="${programadasActivasCount ?: 0}">0</span>
-                        </button>
-                    </div>
+                    <button id="btn-nueva-cuenta" type="button"
+                            class="btn-pill btn-pill-ghost w-full justify-between px-3.5 py-2 text-xs border border-outline-variant">
+                        <span class="inline-flex items-center gap-1.5 min-w-0">
+                            <span class="material-symbols-rounded icon-sm text-accent shrink-0">account_balance</span>
+                            <span class="truncate">Cuenta</span>
+                        </span>
+                        <span class="material-symbols-rounded icon-xs opacity-50 shrink-0">add</span>
+                    </button>
+
+                    <button id="btn-abrir-programadas" type="button"
+                            class="btn-pill btn-pill-ghost w-full justify-between px-3.5 py-2 text-xs border border-outline-variant">
+                        <span class="inline-flex items-center gap-1.5 min-w-0">
+                            <span class="material-symbols-rounded icon-sm text-accent shrink-0">event_repeat</span>
+                            <span class="truncate">Programados</span>
+                        </span>
+                        <span id="programadas-badge"
+                              class="rounded-full bg-accent-soft text-accent px-1.5 py-0.5 text-[10px] font-bold tabular-nums shrink-0"
+                              th:text="${programadasActivasCount ?: 0}">0</span>
+                    </button>
+
+                    <button id="btn-abrir-categorias" type="button"
+                            class="btn-pill btn-pill-ghost w-full justify-between px-3.5 py-2 text-xs border border-outline-variant">
+                        <span class="inline-flex items-center gap-1.5 min-w-0">
+                            <span class="material-symbols-rounded icon-sm text-accent shrink-0">category</span>
+                            <span class="truncate">Categorías</span>
+                        </span>
+                        <span class="material-symbols-rounded icon-xs opacity-50 shrink-0">tune</span>
+                    </button>
                 </div>
             </section>
 
-            <!-- Fila 2A · Mis Cuentas (personales + conjuntas sincronizadas) con filtro y eliminación segura (lg:col-span-5) -->
-            <section class="bento-card col-span-12 lg:col-span-5 p-4 sm:p-[18px] flex flex-col">
-                <div class="flex items-center justify-between gap-2 mb-3">
+            <!-- Fila 2A · Mis Cuentas (alto completo sin cortes, scroll hasta el borde inferior) (lg:col-span-5) -->
+            <section class="bento-card col-span-12 lg:col-span-5 p-4 sm:p-[18px] flex flex-col h-full">
+                <div class="flex items-center justify-between gap-2 mb-3 shrink-0">
                     <div class="flex items-center gap-2">
                         <h2 class="text-sm font-semibold tracking-tight text-on-surface">Mis cuentas</h2>
                         <span id="cuentas-contador"
@@ -310,7 +412,7 @@
                     </div>
                 </div>
 
-                <div id="cuentas-contenedor" class="flex flex-1 flex-col">
+                <div id="cuentas-contenedor" class="relative flex flex-1 flex-col min-h-[240px]">
                     <div id="cuentas-vacio"
                          th:classappend="${#lists.isEmpty(cuentas)} ? '' : 'hidden'"
                          class="flex flex-1 flex-col items-center justify-center rounded-2xl bg-surface-container-high border border-outline-variant px-4 py-7 text-center">
@@ -326,7 +428,7 @@
 
                     <div id="lista-cuentas"
                          th:classappend="${#lists.isEmpty(cuentas)} ? 'hidden' : ''"
-                         class="accounts-scroll space-y-2 pr-0.5">
+                         class="accounts-scroll flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1 lg:absolute lg:inset-0">
                         <div th:each="c : ${cuentas}"
                              role="button"
                              tabindex="0"
@@ -473,11 +575,34 @@
                 </div>
             </section>
 
-            <!-- Fila 3 · Movimientos con barra de filtros compacta estilo Linear (col-span-12) -->
+            <!-- Barra contextual de acceso rápido cuando hay filtro activo en Resumen + Píldora de acceso a Movimientos -->
+            <div class="col-span-12 flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <button id="btn-resumen-ver-filtrados" type="button"
+                        class="hidden btn-pill btn-pill-accent px-4 py-2 text-xs">
+                    <span class="material-symbols-rounded icon-xs">filter_alt</span>
+                    <span id="resumen-filtro-rapido-texto">Inspeccionar movimientos filtrados</span>
+                    <span class="material-symbols-rounded icon-xs">arrow_forward</span>
+                </button>
+
+                <button id="btn-ver-movimientos-periodo" type="button"
+                        class="btn-pill btn-pill-tonal px-5 py-2.5 text-xs">
+                    <span>Ver los <strong id="resumen-movimientos-count" class="tabular-nums font-bold" th:text="${#lists.size(transacciones)}">0</strong> movimientos del periodo</span>
+                    <span class="material-symbols-rounded icon-sm text-accent">arrow_forward</span>
+                </button>
+            </div>
+
+        </div>
+
+        <!-- ================================================================
+             PESTAÑA 2 · MOVIMIENTOS (Vista dedicada a ancho completo)
+             ================================================================ -->
+        <div id="vista-movimientos" role="tabpanel" aria-labelledby="tab-vista-movimientos" class="hidden grid grid-cols-12 gap-3">
+
+            <!-- Movimientos con barra de filtros completa estilo Linear (col-span-12) -->
             <section class="bento-card col-span-12 p-4 sm:p-[18px]">
-                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                     <div class="flex items-center gap-2.5">
-                        <h2 class="text-sm font-semibold tracking-tight text-on-surface">Movimientos</h2>
+                        <h2 class="text-sm font-semibold tracking-tight text-on-surface">Movimientos del periodo</h2>
                         <span id="feed-contador"
                               class="rounded-full bg-surface-container-high border border-outline-variant px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-variant tabular-nums"
                               th:text="${#lists.size(transacciones) + (#lists.size(transacciones) == 1 ? ' movimiento' : ' movimientos')}">
@@ -485,17 +610,18 @@
                         </span>
                     </div>
 
-                    <!-- Barra de filtros compacta en una sola línea (sin recortes horizontales) -->
+                    <!-- Barra de filtros compacta (Tipo + Categorías dinámicas + Cuenta + Buscador) -->
                     <div class="flex flex-wrap items-center gap-2">
-                        <!-- 1. Segmented Control deslizante Todos | Gastos | Ingresos -->
+                        <!-- 1. Segmented Control deslizante Todos | Gastos | Ingresos | Transferencias -->
                         <div id="segmented-tipo" class="segmented-control" role="group" aria-label="Filtrar por tipo de movimiento">
                             <span class="segmented-indicator" aria-hidden="true"></span>
                             <button type="button" class="segmented-btn is-active" data-filtro-tipo="" aria-pressed="true">Todos</button>
                             <button type="button" class="segmented-btn" data-filtro-tipo="GASTO" aria-pressed="false">Gastos</button>
                             <button type="button" class="segmented-btn" data-filtro-tipo="INGRESO" aria-pressed="false">Ingresos</button>
+                            <button type="button" class="segmented-btn" data-filtro-tipo="TRANSFERENCIA" aria-pressed="false">Transferencias</button>
                         </div>
 
-                        <!-- 2. Trigger Popover Categoría -->
+                        <!-- 2. Trigger Popover Categoría (dinámico con iconos del usuario) -->
                         <div id="popover-categoria-wrap" class="relative">
                             <button id="btn-popover-categoria" type="button"
                                     class="category-trigger"
@@ -513,21 +639,29 @@
                                     <span class="material-symbols-rounded icon-sm">apps</span>
                                     <span>Todas las categorías</span>
                                 </button>
-                                <div class="grid grid-cols-2 gap-1 pt-1">
-                                    <button th:each="cat : ${categorias}"
+                                <div id="popover-categorias-grid" class="grid grid-cols-2 gap-1 pt-1 max-h-64 overflow-y-auto">
+                                    <button th:each="cat : ${categoriasUsuario}"
                                             type="button"
                                             class="popover-cat-item"
-                                            th:attr="data-filtro-categoria=${cat.name()}"
+                                            th:attr="data-filtro-categoria=${cat.clave}"
                                             aria-pressed="false">
                                         <span class="material-symbols-rounded icon-xs"
-                                              th:text="${catIcons[cat.name()] ?: 'category'}">category</span>
-                                        <span class="truncate" th:text="${catLabels[cat.name()] ?: cat.name()}">Categoría</span>
+                                              th:text="${cat.icono ?: 'more_horiz'}">more_horiz</span>
+                                        <span class="truncate" th:text="${cat.nombre}">Categoría</span>
                                     </button>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- 3. Búsqueda rápida instantánea en cliente -->
+                        <!-- 3. Filtro de cuenta sincronizado -->
+                        <select id="select-filtro-cuenta"
+                                aria-label="Filtrar movimientos por cuenta"
+                                class="filter-select-pill">
+                            <option value="">Todas las cuentas</option>
+                            <option th:each="c : ${cuentas}" th:value="${c.id}" th:text="${c.nombre}">Cuenta</option>
+                        </select>
+
+                        <!-- 4. Búsqueda rápida instantánea en cliente -->
                         <div class="search-pill-wrap">
                             <span class="material-symbols-rounded icon-xs pointer-events-none absolute left-2.5 text-on-surface-variant">search</span>
                             <input id="input-buscar-concepto" type="text" autocomplete="off"
@@ -541,7 +675,7 @@
                             </button>
                         </div>
 
-                        <!-- 4. Badge activo + Botón Limpiar compacto -->
+                        <!-- 5. Badge activo + Botón Limpiar compacto -->
                         <button id="btn-limpiar-filtros" type="button"
                                 class="hidden btn-pill btn-pill-accent h-[34px] px-3 text-xs">
                             <span id="badge-filtros-activos"
@@ -560,7 +694,7 @@
                         <div class="flex items-center gap-3 min-w-0">
                             <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-high border border-outline-variant text-on-surface">
                                 <span class="material-symbols-rounded icon-sm"
-                                      th:text="${catIcons[t.categoria.name()] ?: 'category'}">category</span>
+                                      th:text="${t.tipo.name() == 'TRANSFERENCIA' ? 'swap_horiz' : (catIcons[t.categoria] ?: 'more_horiz')}">more_horiz</span>
                             </span>
                             <div class="min-w-0">
                                 <p class="truncate text-xs sm:text-sm font-semibold text-on-surface" th:text="${t.concepto}">Concepto</p>
@@ -574,13 +708,14 @@
 
                         <div class="flex items-center gap-2 shrink-0">
                             <span class="hidden md:inline-flex items-center rounded-full bg-surface-container-high border border-outline-variant px-2.5 py-0.5 text-[11px] font-medium text-on-surface-variant"
-                                  th:text="${catLabels[t.categoria.name()] ?: t.categoria.name()}">Otros</span>
+                                  th:text="${catLabels[t.categoria] ?: t.categoria}">Otros</span>
                             <p class="text-xs sm:text-sm font-bold tabular-nums"
-                               th:style="${t.tipo.name() == 'INGRESO' ? 'color: var(--md-positive);' : 'color: var(--md-negative);'}">
-                                <span th:text="${t.tipo.name() == 'INGRESO' ? '+' : '−'}">+</span><span th:text="${#numbers.formatDecimal(t.importe, 1, 'POINT', 2, 'COMMA')}">0,00</span> €
+                               th:style="${t.tipo.name() == 'INGRESO' ? 'color: var(--md-positive);' : (t.tipo.name() == 'TRANSFERENCIA' ? 'color: var(--md-accent);' : 'color: var(--md-negative);')}">
+                                <span th:text="${t.tipo.name() == 'INGRESO' ? '+' : (t.tipo.name() == 'TRANSFERENCIA' ? (#strings.startsWith(t.concepto, 'Transferencia desde') ? '+' : '−') : '−')}">+</span><span th:text="${#numbers.formatDecimal(t.importe, 1, 'POINT', 2, 'COMMA')}">0,00</span> €
                             </p>
                             <div class="tx-row-actions">
-                                <button type="button"
+                                <button th:if="${t.tipo.name() != 'TRANSFERENCIA'}"
+                                        type="button"
                                         class="btn-tx-action"
                                         th:attr="data-editar-tx-id=${t.id}, aria-label=${'Editar movimiento ' + t.concepto}"
                                         title="Editar movimiento">
@@ -790,12 +925,12 @@
                 <div>
                     <input type="hidden" id="transaccion-tipo" name="tipo" value="GASTO">
                     <div class="segmented-control no-indicator w-full grid grid-cols-2" role="group" aria-label="Tipo de transacción">
-                        <button th:each="t : ${tiposTransaccion}"
-                                type="button"
+                        <button type="button"
+                                class="segmented-btn py-2 is-active"
+                                data-modal-tipo="GASTO" aria-pressed="true">Gasto</button>
+                        <button type="button"
                                 class="segmented-btn py-2"
-                                th:classappend="${t.name() == 'GASTO'} ? ' is-active' : ''"
-                                th:attr="data-modal-tipo=${t.name()}, aria-pressed=${t.name() == 'GASTO'}"
-                                th:text="${t.name() == 'GASTO' ? 'Gasto' : 'Ingreso'}">Gasto</button>
+                                data-modal-tipo="INGRESO" aria-pressed="false">Ingreso</button>
                     </div>
                 </div>
 
@@ -924,14 +1059,14 @@
                     <div id="modal-categoria-chips"
                          class="mt-2 flex flex-wrap gap-1.5"
                          role="group" aria-label="Seleccionar categoría">
-                        <button th:each="cat : ${categorias}"
+                        <button th:each="cat : ${categoriasUsuario}"
                                 type="button"
                                 class="m3-chip"
-                                th:classappend="${cat.name() == 'OTROS'} ? ' is-active' : ''"
-                                th:attr="data-modal-categoria=${cat.name()}, aria-pressed=${cat.name() == 'OTROS'}">
+                                th:classappend="${cat.clave == 'OTROS'} ? ' is-active' : ''"
+                                th:attr="data-modal-categoria=${cat.clave}, aria-pressed=${cat.clave == 'OTROS'}">
                             <span class="material-symbols-rounded icon-xs"
-                                  th:text="${catIcons[cat.name()] ?: 'category'}">category</span>
-                            <span th:text="${catLabels[cat.name()] ?: cat.name()}">Otros</span>
+                                  th:text="${cat.icono ?: 'more_horiz'}">more_horiz</span>
+                            <span th:text="${cat.nombre}">Otros</span>
                         </button>
                     </div>
 
@@ -1002,7 +1137,7 @@
                     <p id="eliminar-tx-concepto" class="truncate text-xs font-semibold text-on-surface">Concepto</p>
                     <p id="eliminar-tx-importe" class="shrink-0 text-xs font-bold tabular-nums text-on-surface">0,00 €</p>
                 </div>
-                <p class="text-[11px] text-on-surface-variant">
+                <p id="eliminar-tx-aviso" class="text-[11px] text-on-surface-variant">
                     Cuenta: <strong id="eliminar-tx-cuenta" class="font-medium text-on-surface">Cuenta</strong>.
                     Al confirmar, el saldo se recalculará automáticamente.
                 </p>
@@ -1063,6 +1198,178 @@
                         Activa «Programar repetición automática» al crear un gasto o ingreso (como tu nómina o alquiler).
                     </p>
                 </div>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Modal: Transferencia entre Cuentas (ACID + Distortion Wave) -->
+    <dialog id="modal-transferencia" class="lamna-dialog" aria-labelledby="modal-transferencia-titulo">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div id="modal-transferencia-inner" class="relative flex flex-col overflow-hidden">
+            <form id="form-transferencia" class="flex flex-col overflow-y-auto p-5 sm:p-6 space-y-4" novalidate>
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                            <span class="material-symbols-rounded icon-sm">swap_horiz</span>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 id="modal-transferencia-titulo" class="text-base font-semibold tracking-tight text-on-surface truncate">
+                                Transferir entre cuentas
+                            </h3>
+                            <p class="text-[11px] text-on-surface-variant">Mueve saldo sin alterar tus KPIs de ingresos o gastos</p>
+                        </div>
+                    </div>
+                    <button type="button" data-close-dialog class="btn-icon-pill" aria-label="Cerrar modal">
+                        <span class="material-symbols-rounded icon-sm">close</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="block text-xs font-semibold text-on-surface-variant">
+                        Cuenta origen
+                        <select id="transferencia-origen" name="cuentaOrigenId" required class="m3-select mt-1">
+                            <option th:each="c : ${cuentas}" th:value="${c.id}" th:text="${c.nombre}">Cuenta origen</option>
+                        </select>
+                    </label>
+
+                    <label class="block text-xs font-semibold text-on-surface-variant">
+                        Cuenta destino
+                        <select id="transferencia-destino" name="cuentaDestinoId" required class="m3-select mt-1">
+                            <option th:each="c : ${cuentas}" th:value="${c.id}" th:text="${c.nombre}">Cuenta destino</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="block text-xs font-semibold text-on-surface-variant">
+                        Importe (€)
+                        <input type="number" id="transferencia-importe" name="importe" step="0.01" min="0.01" required
+                               placeholder="0,00" class="m3-input mt-1 tabular-nums">
+                    </label>
+
+                    <label class="block text-xs font-semibold text-on-surface-variant">
+                        Fecha
+                        <input type="date" id="transferencia-fecha" name="fecha" required class="m3-input mt-1 tabular-nums">
+                    </label>
+                </div>
+
+                <label class="block text-xs font-semibold text-on-surface-variant">
+                    Concepto opcional
+                    <input type="text" id="transferencia-concepto" name="concepto" maxlength="255"
+                           placeholder="Ej. Ahorro mensual o aporte a cuenta conjunta"
+                           class="m3-input mt-1">
+                </label>
+
+                <p id="transferencia-error" class="hidden text-[11px] font-medium" style="color: var(--md-negative);"></p>
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" data-close-dialog class="btn-pill btn-pill-ghost px-4 py-2 text-xs">
+                        Cancelar
+                    </button>
+                    <button id="btn-submit-transferencia" type="submit" class="btn-pill btn-pill-primary px-5 py-2 text-xs">
+                        <span class="material-symbols-rounded icon-xs">swap_horiz</span>
+                        <span>Transferir</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Pantalla limpia de confirmación en el pico de la Distortion Wave -->
+            <div id="transferencia-confirmacion"
+                 class="hidden flex flex-col items-center justify-center text-center px-6 py-11 space-y-3.5"
+                 role="status" aria-live="polite">
+                <div id="tr-confirm-badge" class="tx-confirm-badge">
+                    <span class="material-symbols-rounded tx-confirm-icon-cat">swap_horiz</span>
+                    <span class="material-symbols-rounded icon-filled tx-confirm-icon-check">check_circle</span>
+                </div>
+                <div class="space-y-1">
+                    <p class="text-sm font-semibold text-on-surface">Transferencia completada</p>
+                    <p id="tr-confirm-ruta" class="text-xs text-on-surface-variant max-w-[280px] truncate">Origen → Destino</p>
+                </div>
+                <p id="tr-confirm-importe" class="text-2xl font-bold tracking-tight tabular-nums text-accent">0,00 €</p>
+                <span id="tr-confirm-meta"
+                      class="inline-flex items-center gap-1.5 rounded-full bg-surface-container-high border border-outline-variant px-3 py-1 text-[11px] font-medium text-on-surface-variant">
+                    Saldos actualizados
+                </span>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Modal: Gestor de Categorías Personalizadas + Catálogo de Iconos -->
+    <dialog id="modal-categorias" class="lamna-dialog lamna-dialog-wide" aria-labelledby="modal-categorias-titulo">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="flex flex-col max-h-[88dvh] overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-5 pt-5 pb-3.5 sm:px-6 border-b border-outline-variant shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                        <span class="material-symbols-rounded icon-sm">category</span>
+                    </span>
+                    <div class="min-w-0">
+                        <h3 id="modal-categorias-titulo" class="text-base font-semibold tracking-tight text-on-surface truncate">
+                            Mis categorías
+                        </h3>
+                        <p class="text-[11px] text-on-surface-variant">Personaliza categorías e iconos · Lamna AI las usará automáticamente</p>
+                    </div>
+                </div>
+                <button type="button" data-close-dialog class="btn-icon-pill" aria-label="Cerrar modal">
+                    <span class="material-symbols-rounded icon-sm">close</span>
+                </button>
+            </div>
+
+            <!-- Formulario superior compacto para crear categoría -->
+            <form id="form-nueva-categoria" class="px-5 py-4 sm:px-6 border-b border-outline-variant space-y-3 bg-surface-container-high/40 shrink-0" novalidate>
+                <input type="hidden" id="categoria-icono" value="fitness_center">
+                <input type="hidden" id="categoria-color" value="#38BDF8">
+
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
+                    <label class="block flex-1 text-xs font-semibold text-on-surface-variant">
+                        Nueva categoría
+                        <input type="text" id="categoria-nombre" maxlength="50" required autocomplete="off"
+                               placeholder="Ej. Gimnasio, Mascotas, Educación..."
+                               class="m3-input mt-1 py-2 text-xs">
+                    </label>
+                    <button id="btn-crear-categoria" type="submit"
+                            class="btn-pill btn-pill-primary h-[38px] px-4 text-xs shrink-0">
+                        <span class="material-symbols-rounded icon-xs">add</span>
+                        <span>Crear</span>
+                    </button>
+                </div>
+
+                <!-- Rejilla seleccionable de iconos Material Symbols Rounded -->
+                <div class="space-y-1.5">
+                    <p class="text-[11px] font-semibold text-on-surface-variant">Icono</p>
+                    <div id="categoria-icono-grid" class="icon-picker-grid" role="group" aria-label="Seleccionar icono de categoría">
+                        <button th:each="ico, iter : ${iconosDisponibles}"
+                                type="button"
+                                class="icon-picker-btn"
+                                th:classappend="${ico == 'fitness_center'} ? ' is-active' : ''"
+                                th:attr="data-icono-valor=${ico}, aria-pressed=${ico == 'fitness_center'}, title=${ico}, aria-label=${'Icono ' + ico}">
+                            <span class="material-symbols-rounded icon-sm" th:text="${ico}">category</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Selector de color sobrio -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-on-surface-variant">Color</span>
+                    <div id="categoria-color-swatches" class="flex flex-wrap items-center gap-2" role="group" aria-label="Seleccionar color de categoría">
+                        <button type="button" class="color-swatch-btn is-active" data-color-valor="#38BDF8" aria-pressed="true" aria-label="Azul glaciar" style="background-color:#38BDF8;"></button>
+                        <button type="button" class="color-swatch-btn" data-color-valor="#818CF8" aria-pressed="false" aria-label="Índigo" style="background-color:#818CF8;"></button>
+                        <button type="button" class="color-swatch-btn" data-color-valor="#60A5FA" aria-pressed="false" aria-label="Azul" style="background-color:#60A5FA;"></button>
+                        <button type="button" class="color-swatch-btn" data-color-valor="#2DD4BF" aria-pressed="false" aria-label="Turquesa" style="background-color:#2DD4BF;"></button>
+                        <button type="button" class="color-swatch-btn" data-color-valor="#34D399" aria-pressed="false" aria-label="Esmeralda" style="background-color:#34D399;"></button>
+                        <button type="button" class="color-swatch-btn" data-color-valor="#A78BFA" aria-pressed="false" aria-label="Violeta" style="background-color:#A78BFA;"></button>
+                        <button type="button" class="color-swatch-btn" data-color-valor="#F472B6" aria-pressed="false" aria-label="Rosa" style="background-color:#F472B6;"></button>
+                        <button type="button" class="color-swatch-btn" data-color-valor="#FBBF24" aria-pressed="false" aria-label="Ámbar" style="background-color:#FBBF24;"></button>
+                        <button type="button" class="color-swatch-btn" data-color-valor="#94A3B8" aria-pressed="false" aria-label="Pizarra" style="background-color:#94A3B8;"></button>
+                    </div>
+                </div>
+
+                <p id="categoria-form-error" class="hidden text-[11px] font-medium" style="color: var(--md-negative);"></p>
+            </form>
+
+            <!-- Listado scrollable de categorías actuales -->
+            <div class="flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+                <div id="lista-categorias-usuario" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
             </div>
         </div>
     </dialog>

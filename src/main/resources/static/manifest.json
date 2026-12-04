@@ -1,0 +1,11 @@
+{
+  "name": "Lamna AI",
+  "short_name": "Lamna",
+  "description": "Asesor Financiero Personal y de Pareja con IA",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0B0C0E",
+  "background_color": "#0B0C0E",
+  "lang": "es"
+}

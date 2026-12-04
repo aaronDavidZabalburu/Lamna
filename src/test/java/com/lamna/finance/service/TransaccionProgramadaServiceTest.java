@@ -1,7 +1,6 @@
 package com.lamna.finance.service;
 
 import com.lamna.finance.dto.TransaccionProgramadaResponseDTO;
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.Cuenta;
 import com.lamna.finance.entity.FrecuenciaProgramada;
 import com.lamna.finance.entity.TipoCuenta;
@@ -11,10 +10,12 @@ import com.lamna.finance.entity.TransaccionProgramada;
 import com.lamna.finance.entity.Usuario;
 import com.lamna.finance.exception.FechaTransaccionInvalidaException;
 import com.lamna.finance.exception.TransaccionNoEncontradaException;
+import com.lamna.finance.mapper.CuentaMapper;
 import com.lamna.finance.mapper.TransaccionMapper;
 import com.lamna.finance.repository.CuentaRepository;
 import com.lamna.finance.repository.TransaccionProgramadaRepository;
 import com.lamna.finance.repository.TransaccionRepository;
+import com.lamna.finance.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +47,9 @@ class TransaccionProgramadaServiceTest {
     @Mock
     private TransaccionRepository transaccionRepository;
 
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
     private TransaccionService transaccionService;
     private TransaccionProgramadaService programadaService;
     private Usuario propietario;
@@ -53,10 +57,12 @@ class TransaccionProgramadaServiceTest {
 
     @BeforeEach
     void setUp() {
+        CuentaService cuentaService = new CuentaService(cuentaRepository, usuarioRepository, new CuentaMapper());
         transaccionService = new TransaccionService(
                 transaccionRepository,
                 cuentaRepository,
-                new TransaccionMapper()
+                new TransaccionMapper(),
+                cuentaService
         );
         programadaService = new TransaccionProgramadaService(
                 transaccionProgramadaRepository,
@@ -128,7 +134,7 @@ class TransaccionProgramadaServiceTest {
                 .concepto("Nómina mensual")
                 .importe(new BigDecimal("2150.00"))
                 .tipo(TipoTransaccion.INGRESO)
-                .categoria(CategoriaTransaccion.NOMINA)
+                .categoria("NOMINA")
                 .frecuencia(FrecuenciaProgramada.MENSUAL)
                 .diaEjecucion(hoy.getDayOfMonth())
                 .proximaEjecucion(hoy)
@@ -183,7 +189,7 @@ class TransaccionProgramadaServiceTest {
                 .concepto("Alquiler piso")
                 .importe(new BigDecimal("850.00"))
                 .tipo(TipoTransaccion.GASTO)
-                .categoria(CategoriaTransaccion.HOGAR)
+                .categoria("HOGAR")
                 .frecuencia(FrecuenciaProgramada.MENSUAL)
                 .diaEjecucion(hoy.getDayOfMonth())
                 .proximaEjecucion(hoy)
@@ -223,7 +229,7 @@ class TransaccionProgramadaServiceTest {
                 .concepto("Gimnasio")
                 .importe(new BigDecimal("40.00"))
                 .tipo(TipoTransaccion.GASTO)
-                .categoria(CategoriaTransaccion.SALUD)
+                .categoria("SALUD")
                 .frecuencia(FrecuenciaProgramada.MENSUAL)
                 .diaEjecucion(5)
                 .proximaEjecucion(LocalDate.now().plusDays(2))
@@ -255,7 +261,7 @@ class TransaccionProgramadaServiceTest {
                 .concepto("Netflix")
                 .importe(new BigDecimal("12.99"))
                 .tipo(TipoTransaccion.GASTO)
-                .categoria(CategoriaTransaccion.SUSCRIPCIONES)
+                .categoria("SUSCRIPCIONES")
                 .frecuencia(FrecuenciaProgramada.MENSUAL)
                 .diaEjecucion(12)
                 .proximaEjecucion(LocalDate.now().plusDays(3))
@@ -288,7 +294,7 @@ class TransaccionProgramadaServiceTest {
                 .concepto("Spotify")
                 .importe(new BigDecimal("10.99"))
                 .tipo(TipoTransaccion.GASTO)
-                .categoria(CategoriaTransaccion.SUSCRIPCIONES)
+                .categoria("SUSCRIPCIONES")
                 .frecuencia(FrecuenciaProgramada.MENSUAL)
                 .diaEjecucion(1)
                 .proximaEjecucion(hoy.minusMonths(2))

@@ -1,6 +1,5 @@
 package com.lamna.finance.dto;
 
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.FrecuenciaProgramada;
 import com.lamna.finance.entity.TipoTransaccion;
 import jakarta.validation.constraints.Max;
@@ -30,7 +29,8 @@ public record CrearTransaccionProgramadaDTO(
         @NotNull(message = "El tipo de transacción es obligatorio")
         TipoTransaccion tipo,
 
-        CategoriaTransaccion categoria,
+        @Size(max = 60, message = "La categoría no puede superar los 60 caracteres")
+        String categoria,
 
         @NotNull(message = "La frecuencia es obligatoria")
         FrecuenciaProgramada frecuencia,

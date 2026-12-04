@@ -38,7 +38,7 @@ public class SecurityConfig {
                                 .authorizeHttpRequests(auth -> auth
                                                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR)
                                                 .permitAll()
-                                                .requestMatchers("/login", "/css/**", "/js/**", "/api/info")
+                                                .requestMatchers("/login", "/css/**", "/js/**", "/api/info", "/manifest.json", "/sw.js")
                                                 .permitAll()
                                                 .anyRequest().authenticated())
                                 // Las rutas /api/** sin sesión responden 401 en JSON en vez de redirigir al login HTML

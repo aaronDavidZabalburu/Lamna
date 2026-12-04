@@ -1,5 +1,6 @@
 package com.lamna.finance.controller;
 
+import com.lamna.finance.dto.CategoriaResponseDTO;
 import com.lamna.finance.dto.CrearCuentaDTO;
 import com.lamna.finance.dto.CrearTransaccionDTO;
 import com.lamna.finance.dto.CuentaResponseDTO;
@@ -11,6 +12,7 @@ import com.lamna.finance.entity.TipoTransaccion;
 import com.lamna.finance.entity.Usuario;
 import com.lamna.finance.exception.UsuarioNoEncontradoException;
 import com.lamna.finance.repository.UsuarioRepository;
+import com.lamna.finance.service.CategoriaService;
 import com.lamna.finance.service.CuentaService;
 import com.lamna.finance.service.TransaccionProgramadaService;
 import com.lamna.finance.service.TransaccionService;
@@ -47,6 +49,7 @@ public class DashboardController {
     private final CuentaService cuentaService;
     private final TransaccionService transaccionService;
     private final TransaccionProgramadaService transaccionProgramadaService;
+    private final CategoriaService categoriaService;
 
     @GetMapping("/login")
     public String login() {
@@ -75,6 +78,8 @@ public class DashboardController {
                 .map(CuentaResponseDTO::saldo)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        List<CategoriaResponseDTO> categoriasUsuario = categoriaService.listarCategorias(usuario.getId());
+
         model.addAttribute("usuarioNombre", usuario.getNombre());
         model.addAttribute("usuarioEmail", usuario.getEmail());
         model.addAttribute("usuarioFoto", usuario.getFotoUrl());
@@ -85,6 +90,8 @@ public class DashboardController {
         model.addAttribute("tiposCuenta", TipoCuenta.values());
         model.addAttribute("tiposTransaccion", TipoTransaccion.values());
         model.addAttribute("categorias", CategoriaTransaccion.values());
+        model.addAttribute("categoriasUsuario", categoriasUsuario);
+        model.addAttribute("iconosDisponibles", categoriaService.listarIconosDisponibles());
 
         return "dashboard";
     }

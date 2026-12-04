@@ -1,6 +1,5 @@
 package com.lamna.finance.dto;
 
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.FrecuenciaProgramada;
 import com.lamna.finance.entity.TipoTransaccion;
 import lombok.Builder;
@@ -15,7 +14,7 @@ public record TransaccionProgramadaResponseDTO(
         String concepto,
         BigDecimal importe,
         TipoTransaccion tipo,
-        CategoriaTransaccion categoria,
+        String categoria,
         FrecuenciaProgramada frecuencia,
         Integer diaEjecucion,
         Integer mesEjecucion,

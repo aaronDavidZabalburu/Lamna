@@ -1,6 +1,5 @@
 package com.lamna.finance.dto;
 
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoTransaccion;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -30,7 +29,8 @@ public record CrearTransaccionDTO(
         @NotNull(message = "El tipo de transacción es obligatorio")
         TipoTransaccion tipo,
 
-        CategoriaTransaccion categoria,
+        @Size(max = 60, message = "La categoría no puede superar los 60 caracteres")
+        String categoria,
 
         @PastOrPresent(message = "La fecha de la transacción no puede ser posterior a hoy")
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)

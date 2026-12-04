@@ -28,7 +28,8 @@ import java.util.UUID;
         name = "transacciones",
         indexes = {
                 @Index(name = "idx_transaccion_cuenta_fecha", columnList = "cuenta_id, fecha"),
-                @Index(name = "idx_transaccion_categoria", columnList = "categoria")
+                @Index(name = "idx_transaccion_categoria", columnList = "categoria"),
+                @Index(name = "idx_transaccion_transferencia_grupo", columnList = "transferencia_grupo_id")
         }
 )
 @Getter
@@ -49,12 +50,14 @@ public class Transaccion {
     private BigDecimal importe;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 30)
     private TipoTransaccion tipo;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "VARCHAR(50)")
-    private CategoriaTransaccion categoria;
+    @Column(nullable = false, length = 60, columnDefinition = "VARCHAR(60)")
+    private String categoria;
+
+    @Column(name = "transferencia_grupo_id")
+    private UUID transferenciaGrupoId;
 
     @Builder.Default
     @Column(nullable = false)

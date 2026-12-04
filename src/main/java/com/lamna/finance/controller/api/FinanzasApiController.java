@@ -1,19 +1,23 @@
 package com.lamna.finance.controller.api;
 
+import com.lamna.finance.dto.CategoriaResponseDTO;
+import com.lamna.finance.dto.CategoriasCatalogoResponseDTO;
+import com.lamna.finance.dto.CrearCategoriaDTO;
 import com.lamna.finance.dto.CrearTransaccionDTO;
 import com.lamna.finance.dto.CrearTransaccionProgramadaDTO;
+import com.lamna.finance.dto.CrearTransferenciaDTO;
 import com.lamna.finance.dto.CuentaResponseDTO;
 import com.lamna.finance.dto.PeriodoFiltro;
 import com.lamna.finance.dto.ResumenFinancieroDTO;
 import com.lamna.finance.dto.TransaccionProgramadaResponseDTO;
 import com.lamna.finance.dto.TransaccionResponseDTO;
 import com.lamna.finance.dto.UnirseCuentaDTO;
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoTransaccion;
 import com.lamna.finance.entity.Usuario;
 import com.lamna.finance.exception.CuentaNoEncontradaException;
 import com.lamna.finance.exception.UsuarioNoEncontradoException;
 import com.lamna.finance.repository.UsuarioRepository;
+import com.lamna.finance.service.CategoriaService;
 import com.lamna.finance.service.CuentaService;
 import com.lamna.finance.service.ResumenFinancieroService;
 import com.lamna.finance.service.TransaccionProgramadaService;
@@ -51,6 +55,7 @@ public class FinanzasApiController {
     private final CuentaService cuentaService;
     private final TransaccionService transaccionService;
     private final TransaccionProgramadaService transaccionProgramadaService;
+    private final CategoriaService categoriaService;
     private final UsuarioRepository usuarioRepository;
 
     @GetMapping("/resumen")
@@ -59,7 +64,7 @@ public class FinanzasApiController {
             @RequestParam(defaultValue = "MES") PeriodoFiltro periodo,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
             @RequestParam(required = false) UUID cuentaId,
-            @RequestParam(required = false) CategoriaTransaccion categoria,
+            @RequestParam(required = false) String categoria,
             @RequestParam(required = false) TipoTransaccion tipo
     ) {
         String email = oauth2User.getAttribute("email");
@@ -119,6 +124,18 @@ public class FinanzasApiController {
         return ResponseEntity.status(HttpStatus.CREATED).body(creada);
     }
 
+    @PostMapping("/transferencias")
+    public ResponseEntity<List<TransaccionResponseDTO>> crearTransferencia(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @Valid @RequestBody CrearTransferenciaDTO dto
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.info("Petición REST POST /api/finanzas/transferencias para {} ({} -> {})",
+                usuario.getEmail(), dto.cuentaOrigenId(), dto.cuentaDestinoId());
+        List<TransaccionResponseDTO> creadas = transaccionService.crearTransferencia(usuario.getId(), dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(creadas);
+    }
+
     @PutMapping("/transacciones/{id}")
     public ResponseEntity<TransaccionResponseDTO> actualizarTransaccion(
             @AuthenticationPrincipal OAuth2User oauth2User,
@@ -140,6 +157,41 @@ public class FinanzasApiController {
         Usuario usuario = obtenerUsuario(oauth2User);
         log.debug("Petición REST DELETE /api/finanzas/transacciones/{} para {}", id, usuario.getEmail());
         transaccionService.eliminarTransaccionDeUsuario(id, usuario.getId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/categorias")
+    public ResponseEntity<CategoriasCatalogoResponseDTO> listarCategorias(
+            @AuthenticationPrincipal OAuth2User oauth2User
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.debug("Petición REST GET /api/finanzas/categorias para {}", usuario.getEmail());
+        CategoriasCatalogoResponseDTO respuesta = CategoriasCatalogoResponseDTO.builder()
+                .categorias(categoriaService.listarCategorias(usuario.getId()))
+                .iconosDisponibles(categoriaService.listarIconosDisponibles())
+                .build();
+        return ResponseEntity.ok(respuesta);
+    }
+
+    @PostMapping("/categorias")
+    public ResponseEntity<CategoriaResponseDTO> crearCategoria(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @Valid @RequestBody CrearCategoriaDTO dto
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.info("Petición REST POST /api/finanzas/categorias para {}: '{}'", usuario.getEmail(), dto.nombre());
+        CategoriaResponseDTO creada = categoriaService.crearCategoria(usuario.getId(), dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(creada);
+    }
+
+    @DeleteMapping("/categorias/{id}")
+    public ResponseEntity<Void> eliminarCategoria(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @PathVariable UUID id
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.info("Petición REST DELETE /api/finanzas/categorias/{} para {}", id, usuario.getEmail());
+        categoriaService.eliminarCategoria(id, usuario.getId());
         return ResponseEntity.noContent().build();
     }
 

@@ -5,7 +5,6 @@ import com.lamna.finance.dto.GastoPorCategoriaDTO;
 import com.lamna.finance.dto.PeriodoFiltro;
 import com.lamna.finance.dto.ResumenFinancieroDTO;
 import com.lamna.finance.dto.TransaccionResponseDTO;
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoTransaccion;
 import com.lamna.finance.entity.Transaccion;
 import com.lamna.finance.entity.Usuario;
@@ -20,6 +19,7 @@ import com.lamna.finance.repository.projection.TipoTotalProjection;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -32,6 +32,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -57,7 +58,7 @@ public class ResumenFinancieroService {
             PeriodoFiltro periodo,
             LocalDate fechaReferencia,
             UUID cuentaId,
-            CategoriaTransaccion categoria,
+            String categoria,
             TipoTransaccion tipo
     ) {
         Usuario usuario = usuarioRepository.findByEmail(emailUsuario)
@@ -73,18 +74,25 @@ public class ResumenFinancieroService {
         PeriodoFiltro periodoEfectivo = periodo != null ? periodo : PeriodoFiltro.MES;
         LocalDate referencia = fechaReferencia != null ? fechaReferencia : LocalDate.now();
         RangoFechas rango = calcularRango(periodoEfectivo, referencia);
+        String categoriaFiltro = StringUtils.hasText(categoria)
+                ? categoria.trim().toUpperCase(Locale.ROOT)
+                : null;
 
         log.debug("Calculando resumen financiero para {} | periodo={}, rango=[{}, {}), cuentaId={}, categoria={}, tipo={}",
-                emailUsuario, periodoEfectivo, rango.desde(), rango.hasta(), cuentaId, categoria, tipo);
+                emailUsuario, periodoEfectivo, rango.desde(), rango.hasta(), cuentaId, categoriaFiltro, tipo);
 
         List<Transaccion> transacciones = transaccionRepository.findFiltradas(
-                usuario.getId(), rango.desde(), rango.hasta(), cuentaId, categoria, tipo);
+                usuario.getId(), rango.desde(), rango.hasta(), cuentaId, categoriaFiltro, tipo);
 
         List<CategoriaTotalProjection> proyeccionesCategoria = transaccionRepository.sumarGastosPorCategoria(
-                usuario.getId(), rango.desde(), rango.hasta(), cuentaId, categoria);
+                usuario.getId(), rango.desde(), rango.hasta(), cuentaId, categoriaFiltro);
 
         List<TipoTotalProjection> proyeccionesTipo = transaccionRepository.sumarPorTipo(
-                usuario.getId(), rango.desde(), rango.hasta(), cuentaId, categoria);
+                usuario.getId(), rango.desde(), rango.hasta(), cuentaId, categoriaFiltro);
+
+        LocalDate hoy = LocalDate.now();
+        long movimientosHoy = transaccionRepository.countMovimientosEnRango(
+                usuario.getId(), hoy.atStartOfDay(), hoy.plusDays(1).atStartOfDay());
 
         Map<TipoTransaccion, BigDecimal> totalesPorTipo = new EnumMap<>(TipoTransaccion.class);
         for (TipoTotalProjection proyeccion : proyeccionesTipo) {
@@ -124,6 +132,7 @@ public class ResumenFinancieroService {
                 .totalIngresos(totalIngresos)
                 .totalGastos(totalGastos)
                 .balanceNeto(balanceNeto)
+                .movimientosHoy(movimientosHoy)
                 .gastosPorCategoria(gastosPorCategoria)
                 .evolucionTemporal(evolucionTemporal)
                 .transacciones(transaccionesDTO)

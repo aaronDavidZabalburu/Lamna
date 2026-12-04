@@ -8,9 +8,11 @@ import com.lamna.finance.entity.Transaccion;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Locale;
 
 @Slf4j
 @Component
@@ -26,7 +28,7 @@ public class TransaccionMapper {
                 .concepto(dto.concepto())
                 .importe(dto.importe())
                 .tipo(dto.tipo())
-                .categoria(dto.categoria() != null ? dto.categoria() : CategoriaTransaccion.OTROS)
+                .categoria(normalizarCategoria(dto.categoria()))
                 .fecha(fechaTransaccion)
                 .cuenta(cuenta)
                 .build();
@@ -39,10 +41,18 @@ public class TransaccionMapper {
                 .concepto(transaccion.getConcepto())
                 .importe(transaccion.getImporte())
                 .tipo(transaccion.getTipo())
-                .categoria(transaccion.getCategoria())
+                .categoria(normalizarCategoria(transaccion.getCategoria()))
                 .fecha(transaccion.getFecha())
                 .cuentaId(transaccion.getCuenta() != null ? transaccion.getCuenta().getId() : null)
                 .cuentaNombre(transaccion.getCuenta() != null ? transaccion.getCuenta().getNombre() : null)
+                .transferenciaGrupoId(transaccion.getTransferenciaGrupoId())
                 .build();
+    }
+
+    public static String normalizarCategoria(String categoria) {
+        if (!StringUtils.hasText(categoria)) {
+            return CategoriaTransaccion.OTROS.name();
+        }
+        return categoria.trim().toUpperCase(Locale.ROOT);
     }
 }

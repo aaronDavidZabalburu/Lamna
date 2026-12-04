@@ -51,9 +51,8 @@ public class TransaccionProgramada {
     @Column(nullable = false, columnDefinition = "VARCHAR(50)")
     private TipoTransaccion tipo;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "VARCHAR(50)")
-    private CategoriaTransaccion categoria;
+    @Column(nullable = false, length = 60, columnDefinition = "VARCHAR(60)")
+    private String categoria;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "VARCHAR(50)")

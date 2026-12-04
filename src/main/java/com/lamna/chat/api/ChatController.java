@@ -12,6 +12,8 @@ import com.lamna.chat.routing.ModelRouter;
 import com.lamna.chat.routing.ProveedorNoDisponibleException;
 import com.lamna.chat.routing.TaskType;
 import com.lamna.finance.dto.CuentaResponseDTO;
+import com.lamna.finance.entity.Usuario;
+import com.lamna.finance.repository.UsuarioRepository;
 import com.lamna.finance.service.CuentaService;
 import com.lamna.shared.AsesorProperties;
 import jakarta.servlet.http.HttpServletResponse;
@@ -82,6 +84,7 @@ public class ChatController {
     private final CuentaService cuentaService;
     private final ConversacionService conversacionService;
     private final AnalisisDocumentoService analisisDocumentoService;
+    private final UsuarioRepository usuarioRepository;
 
     @PostMapping
     public ChatResponseDTO chat(
@@ -196,7 +199,8 @@ public class ChatController {
         String nombreArchivo = nombreSeguro(archivo.getOriginalFilename());
         log.info("Documento '{}' recibido de {} en la conversación {}", nombreArchivo, email, id);
 
-        DocumentoExtraccionDTO extraccion = analisisDocumentoService.analizarDocumento(archivo);
+        UUID usuarioId = usuarioRepository.findByEmail(email).map(Usuario::getId).orElse(null);
+        DocumentoExtraccionDTO extraccion = analisisDocumentoService.analizarDocumento(usuarioId, archivo);
 
         String notaLimpia = StringUtils.hasText(nota) ? recortar(nota.trim(), 2000) : null;
         conversacionService.registrarTurno(email, id, notaLimpia, nombreArchivo, resumenExtraccion(extraccion));
@@ -275,7 +279,7 @@ public class ChatController {
                 e.concepto() != null ? e.concepto() : "-",
                 e.importe() != null ? e.importe().toPlainString() : "-",
                 e.tipo() != null ? e.tipo().name() : "-",
-                e.categoria() != null ? e.categoria().name() : "-",
+                e.categoria() != null ? e.categoria() : "-",
                 e.fechaDetectada() != null ? e.fechaDetectada().toString() : "-",
                 Math.round(e.nivelConfianza() * 100));
     }

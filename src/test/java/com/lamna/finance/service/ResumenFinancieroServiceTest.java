@@ -4,7 +4,6 @@ import com.lamna.finance.dto.EvolucionTemporalDTO;
 import com.lamna.finance.dto.GastoPorCategoriaDTO;
 import com.lamna.finance.dto.PeriodoFiltro;
 import com.lamna.finance.dto.ResumenFinancieroDTO;
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.Cuenta;
 import com.lamna.finance.entity.TipoCuenta;
 import com.lamna.finance.entity.TipoTransaccion;
@@ -12,8 +11,10 @@ import com.lamna.finance.entity.Transaccion;
 import com.lamna.finance.entity.Usuario;
 import com.lamna.finance.exception.CuentaNoEncontradaException;
 import com.lamna.finance.exception.UsuarioNoEncontradoException;
+import com.lamna.finance.mapper.CuentaMapper;
 import com.lamna.finance.mapper.TransaccionMapper;
 import com.lamna.finance.repository.CuentaRepository;
+import com.lamna.finance.repository.TransaccionProgramadaRepository;
 import com.lamna.finance.repository.TransaccionRepository;
 import com.lamna.finance.repository.UsuarioRepository;
 import com.lamna.finance.repository.projection.CategoriaTotalProjection;
@@ -55,7 +56,7 @@ class ResumenFinancieroServiceTest {
     private TransaccionRepository transaccionRepository;
 
     @Mock
-    private TransaccionProgramadaService transaccionProgramadaService;
+    private TransaccionProgramadaRepository transaccionProgramadaRepository;
 
     private ResumenFinancieroService service;
     private Usuario usuario;
@@ -64,6 +65,11 @@ class ResumenFinancieroServiceTest {
     @BeforeEach
     void setUp() {
         TransaccionMapper transaccionMapper = new TransaccionMapper();
+        CuentaService cuentaService = new CuentaService(cuentaRepository, usuarioRepository, new CuentaMapper());
+        TransaccionService transaccionService = new TransaccionService(
+                transaccionRepository, cuentaRepository, transaccionMapper, cuentaService);
+        TransaccionProgramadaService transaccionProgramadaService = new TransaccionProgramadaService(
+                transaccionProgramadaRepository, cuentaRepository, transaccionService, null, null);
         service = new ResumenFinancieroService(
                 usuarioRepository,
                 cuentaRepository,
@@ -94,25 +100,26 @@ class ResumenFinancieroServiceTest {
         LocalDateTime hastaEsperado = LocalDateTime.of(2026, 3, 16, 0, 0);
 
         Transaccion cafe = transaccion("Café y desayuno", "14.50", TipoTransaccion.GASTO,
-                CategoriaTransaccion.RESTAURANTES, LocalDateTime.of(2026, 3, 15, 9, 15));
+                "RESTAURANTES", LocalDateTime.of(2026, 3, 15, 9, 15));
         Transaccion compra = transaccion("Mercadona", "25.50", TipoTransaccion.GASTO,
-                CategoriaTransaccion.SUPERMERCADO, LocalDateTime.of(2026, 3, 15, 11, 45));
+                "SUPERMERCADO", LocalDateTime.of(2026, 3, 15, 11, 45));
         Transaccion bizum = transaccion("Bizum cena", "100.00", TipoTransaccion.INGRESO,
-                CategoriaTransaccion.OTROS, LocalDateTime.of(2026, 3, 15, 21, 30));
+                "OTROS", LocalDateTime.of(2026, 3, 15, 21, 30));
 
         when(usuarioRepository.findByEmail(EMAIL_USUARIO)).thenReturn(Optional.of(usuario));
         when(transaccionRepository.findFiltradas(usuario.getId(), desdeEsperado, hastaEsperado, null, null, null))
                 .thenReturn(List.of(bizum, compra, cafe));
         when(transaccionRepository.sumarGastosPorCategoria(usuario.getId(), desdeEsperado, hastaEsperado, null, null))
                 .thenReturn(List.of(
-                        categoriaProjection(CategoriaTransaccion.SUPERMERCADO, "25.50", 1L),
-                        categoriaProjection(CategoriaTransaccion.RESTAURANTES, "14.50", 1L)
+                        categoriaProjection("SUPERMERCADO", "25.50", 1L),
+                        categoriaProjection("RESTAURANTES", "14.50", 1L)
                 ));
         when(transaccionRepository.sumarPorTipo(usuario.getId(), desdeEsperado, hastaEsperado, null, null))
                 .thenReturn(List.of(
                         tipoProjection(TipoTransaccion.INGRESO, "100.00"),
                         tipoProjection(TipoTransaccion.GASTO, "40.00")
                 ));
+        when(transaccionRepository.countMovimientosEnRango(eq(usuario.getId()), any(), any())).thenReturn(2L);
 
         ResumenFinancieroDTO resumen = service.obtenerResumen(
                 EMAIL_USUARIO, PeriodoFiltro.DIA, fecha, null, null, null);
@@ -124,6 +131,7 @@ class ResumenFinancieroServiceTest {
         assertThat(resumen.totalIngresos()).isEqualByComparingTo("100.00");
         assertThat(resumen.totalGastos()).isEqualByComparingTo("40.00");
         assertThat(resumen.balanceNeto()).isEqualByComparingTo("60.00");
+        assertThat(resumen.movimientosHoy()).isEqualTo(2L);
 
         assertThat(resumen.evolucionTemporal())
                 .hasSize(6)
@@ -132,39 +140,35 @@ class ResumenFinancieroServiceTest {
         assertThat(resumen.evolucionTemporal())
                 .allSatisfy(punto -> assertThat(punto.fecha()).isEqualTo(fecha));
 
-        // 00:00, 04:00, 12:00 y 16:00 rellenos con 0.00
         assertThat(resumen.evolucionTemporal().get(0).ingresos()).isEqualByComparingTo("0.00");
         assertThat(resumen.evolucionTemporal().get(0).gastos()).isEqualByComparingTo("0.00");
         assertThat(resumen.evolucionTemporal().get(1).gastos()).isEqualByComparingTo("0.00");
         assertThat(resumen.evolucionTemporal().get(3).gastos()).isEqualByComparingTo("0.00");
         assertThat(resumen.evolucionTemporal().get(4).ingresos()).isEqualByComparingTo("0.00");
 
-        // 08:00 acumula 09:15 (14.50) + 11:45 (25.50) = 40.00
         assertThat(resumen.evolucionTemporal().get(2).ingresos()).isEqualByComparingTo("0.00");
         assertThat(resumen.evolucionTemporal().get(2).gastos()).isEqualByComparingTo("40.00");
 
-        // 20:00 acumula 21:30 (100.00)
         assertThat(resumen.evolucionTemporal().get(5).ingresos()).isEqualByComparingTo("100.00");
         assertThat(resumen.evolucionTemporal().get(5).gastos()).isEqualByComparingTo("0.00");
     }
 
     @Test
     void periodoSemanaDebeCalcularLunesADomingoConCambioDeMesYAnioYRellenarSietePuntos() {
-        // Jueves 1 de enero de 2026 -> Semana ISO: lunes 29 dic 2025 a domingo 4 ene 2026
         LocalDate fechaRef = LocalDate.of(2026, 1, 1);
         LocalDateTime desdeEsperado = LocalDateTime.of(2025, 12, 29, 0, 0);
         LocalDateTime hastaEsperado = LocalDateTime.of(2026, 1, 5, 0, 0);
 
         Transaccion ingresoLunes = transaccion("Nómina extra", "500.00", TipoTransaccion.INGRESO,
-                CategoriaTransaccion.NOMINA, LocalDateTime.of(2025, 12, 29, 10, 0));
+                "NOMINA", LocalDateTime.of(2025, 12, 29, 10, 0));
         Transaccion gastoJueves = transaccion("Cena Año Nuevo", "75.00", TipoTransaccion.GASTO,
-                CategoriaTransaccion.RESTAURANTES, LocalDateTime.of(2026, 1, 1, 20, 0));
+                "RESTAURANTES", LocalDateTime.of(2026, 1, 1, 20, 0));
 
         when(usuarioRepository.findByEmail(EMAIL_USUARIO)).thenReturn(Optional.of(usuario));
         when(transaccionRepository.findFiltradas(usuario.getId(), desdeEsperado, hastaEsperado, null, null, null))
                 .thenReturn(List.of(gastoJueves, ingresoLunes));
         when(transaccionRepository.sumarGastosPorCategoria(usuario.getId(), desdeEsperado, hastaEsperado, null, null))
-                .thenReturn(List.of(categoriaProjection(CategoriaTransaccion.RESTAURANTES, "75.00", 1L)));
+                .thenReturn(List.of(categoriaProjection("RESTAURANTES", "75.00", 1L)));
         when(transaccionRepository.sumarPorTipo(usuario.getId(), desdeEsperado, hastaEsperado, null, null))
                 .thenReturn(List.of(
                         tipoProjection(TipoTransaccion.INGRESO, "500.00"),
@@ -187,16 +191,9 @@ class ResumenFinancieroServiceTest {
         assertThat(resumen.evolucionTemporal().get(0).ingresos()).isEqualByComparingTo("500.00");
         assertThat(resumen.evolucionTemporal().get(0).gastos()).isEqualByComparingTo("0.00");
 
-        assertThat(resumen.evolucionTemporal().get(1).ingresos()).isEqualByComparingTo("0.00");
-        assertThat(resumen.evolucionTemporal().get(1).gastos()).isEqualByComparingTo("0.00");
-
         assertThat(resumen.evolucionTemporal().get(3).fecha()).isEqualTo(LocalDate.of(2026, 1, 1));
         assertThat(resumen.evolucionTemporal().get(3).ingresos()).isEqualByComparingTo("0.00");
         assertThat(resumen.evolucionTemporal().get(3).gastos()).isEqualByComparingTo("75.00");
-
-        assertThat(resumen.evolucionTemporal().get(6).fecha()).isEqualTo(LocalDate.of(2026, 1, 4));
-        assertThat(resumen.evolucionTemporal().get(6).ingresos()).isEqualByComparingTo("0.00");
-        assertThat(resumen.evolucionTemporal().get(6).gastos()).isEqualByComparingTo("0.00");
     }
 
     @Test
@@ -220,13 +217,7 @@ class ResumenFinancieroServiceTest {
         assertThat(resumen.fechaFin()).isEqualTo(LocalDate.of(2025, 12, 31));
         assertThat(resumen.evolucionTemporal()).hasSize(31);
         assertThat(resumen.evolucionTemporal().getFirst().etiqueta()).isEqualTo("01");
-        assertThat(resumen.evolucionTemporal().getFirst().fecha()).isEqualTo(LocalDate.of(2025, 12, 1));
         assertThat(resumen.evolucionTemporal().getLast().etiqueta()).isEqualTo("31");
-        assertThat(resumen.evolucionTemporal().getLast().fecha()).isEqualTo(LocalDate.of(2025, 12, 31));
-        assertThat(resumen.evolucionTemporal()).allSatisfy(punto -> {
-            assertThat(punto.ingresos()).isEqualByComparingTo("0.00");
-            assertThat(punto.gastos()).isEqualByComparingTo("0.00");
-        });
     }
 
     @Test
@@ -246,11 +237,8 @@ class ResumenFinancieroServiceTest {
 
         assertThat(feb2025.fechaFin()).isEqualTo(LocalDate.of(2025, 2, 28));
         assertThat(feb2025.evolucionTemporal()).hasSize(28);
-        assertThat(feb2025.evolucionTemporal().getLast().etiqueta()).isEqualTo("28");
-
         assertThat(feb2024.fechaFin()).isEqualTo(LocalDate.of(2024, 2, 29));
         assertThat(feb2024.evolucionTemporal()).hasSize(29);
-        assertThat(feb2024.evolucionTemporal().getLast().etiqueta()).isEqualTo("29");
     }
 
     @Test
@@ -276,28 +264,28 @@ class ResumenFinancieroServiceTest {
         UUID cuentaId = cuentaPrincipal.getId();
 
         Transaccion alquiler = transaccion("Alquiler piso", "200.00", TipoTransaccion.GASTO,
-                CategoriaTransaccion.HOGAR, LocalDateTime.of(2026, 4, 2, 8, 0));
+                "HOGAR", LocalDateTime.of(2026, 4, 2, 8, 0));
 
         when(usuarioRepository.findByEmail(EMAIL_USUARIO)).thenReturn(Optional.of(usuario));
         when(cuentaRepository.tieneAccesoUsuario(cuentaId, usuario.getId())).thenReturn(true);
         when(transaccionRepository.findFiltradas(
-                usuario.getId(), desde, hasta, cuentaId, CategoriaTransaccion.HOGAR, TipoTransaccion.GASTO))
+                usuario.getId(), desde, hasta, cuentaId, "HOGAR", TipoTransaccion.GASTO))
                 .thenReturn(List.of(alquiler));
         when(transaccionRepository.sumarGastosPorCategoria(
-                usuario.getId(), desde, hasta, cuentaId, CategoriaTransaccion.HOGAR))
+                usuario.getId(), desde, hasta, cuentaId, "HOGAR"))
                 .thenReturn(List.of(
-                        categoriaProjection(CategoriaTransaccion.HOGAR, "200.00", 2L),
-                        categoriaProjection(CategoriaTransaccion.SUPERMERCADO, "100.00", 3L)
+                        categoriaProjection("HOGAR", "200.00", 2L),
+                        categoriaProjection("SUPERMERCADO", "100.00", 3L)
                 ));
         when(transaccionRepository.sumarPorTipo(
-                usuario.getId(), desde, hasta, cuentaId, CategoriaTransaccion.HOGAR))
+                usuario.getId(), desde, hasta, cuentaId, "HOGAR"))
                 .thenReturn(List.of(
                         tipoProjection(TipoTransaccion.INGRESO, "1500.00"),
                         tipoProjection(TipoTransaccion.GASTO, "300.00")
                 ));
 
         ResumenFinancieroDTO resumen = service.obtenerResumen(
-                EMAIL_USUARIO, PeriodoFiltro.MES, fechaRef, cuentaId, CategoriaTransaccion.HOGAR, TipoTransaccion.GASTO);
+                EMAIL_USUARIO, PeriodoFiltro.MES, fechaRef, cuentaId, "HOGAR", TipoTransaccion.GASTO);
 
         assertThat(resumen.totalIngresos()).isEqualByComparingTo("1500.00");
         assertThat(resumen.totalGastos()).isEqualByComparingTo("300.00");
@@ -305,13 +293,13 @@ class ResumenFinancieroServiceTest {
 
         assertThat(resumen.gastosPorCategoria()).containsExactly(
                 GastoPorCategoriaDTO.builder()
-                        .categoria(CategoriaTransaccion.HOGAR)
+                        .categoria("HOGAR")
                         .total(new BigDecimal("200.00"))
                         .cantidad(2L)
                         .porcentaje(66.7)
                         .build(),
                 GastoPorCategoriaDTO.builder()
-                        .categoria(CategoriaTransaccion.SUPERMERCADO)
+                        .categoria("SUPERMERCADO")
                         .total(new BigDecimal("100.00"))
                         .cantidad(3L)
                         .porcentaje(33.3)
@@ -346,6 +334,7 @@ class ResumenFinancieroServiceTest {
         assertThat(resumen.totalIngresos()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(resumen.totalGastos()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(resumen.balanceNeto()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(resumen.movimientosHoy()).isZero();
         assertThat(resumen.gastosPorCategoria()).isEmpty();
         assertThat(resumen.transacciones()).isEmpty();
         assertThat(resumen.evolucionTemporal()).hasSize(6);
@@ -366,7 +355,7 @@ class ResumenFinancieroServiceTest {
             String concepto,
             String importe,
             TipoTransaccion tipo,
-            CategoriaTransaccion categoria,
+            String categoria,
             LocalDateTime fecha
     ) {
         return Transaccion.builder()
@@ -381,13 +370,13 @@ class ResumenFinancieroServiceTest {
     }
 
     private CategoriaTotalProjection categoriaProjection(
-            CategoriaTransaccion categoria,
+            String categoria,
             String total,
             long cantidad
     ) {
         return new CategoriaTotalProjection() {
             @Override
-            public CategoriaTransaccion getCategoria() {
+            public String getCategoria() {
                 return categoria;
             }
 

@@ -3,7 +3,6 @@ package com.lamna.finance.service;
 import com.lamna.finance.dto.CrearTransaccionDTO;
 import com.lamna.finance.dto.CrearTransaccionProgramadaDTO;
 import com.lamna.finance.dto.TransaccionProgramadaResponseDTO;
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.Cuenta;
 import com.lamna.finance.entity.FrecuenciaProgramada;
 import com.lamna.finance.entity.TransaccionProgramada;
@@ -11,6 +10,7 @@ import com.lamna.finance.exception.CuentaNoEncontradaException;
 import com.lamna.finance.exception.FechaTransaccionInvalidaException;
 import com.lamna.finance.exception.SaldoInsuficienteException;
 import com.lamna.finance.exception.TransaccionNoEncontradaException;
+import com.lamna.finance.mapper.TransaccionMapper;
 import com.lamna.finance.repository.CuentaRepository;
 import com.lamna.finance.repository.TransaccionProgramadaRepository;
 import lombok.RequiredArgsConstructor;
@@ -153,7 +153,7 @@ public class TransaccionProgramadaService {
                 .concepto(dto.concepto().trim())
                 .importe(dto.importe())
                 .tipo(dto.tipo())
-                .categoria(dto.categoria() != null ? dto.categoria() : CategoriaTransaccion.OTROS)
+                .categoria(TransaccionMapper.normalizarCategoria(dto.categoria()))
                 .frecuencia(dto.frecuencia())
                 .diaEjecucion(dto.diaEjecucion())
                 .mesEjecucion(mesNormalizado)

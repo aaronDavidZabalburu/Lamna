@@ -29,8 +29,48 @@ const CATEGORIAS_ETIQUETAS = {
     ROPA: 'Ropa',
     NOMINA: 'Nómina',
     AHORRO: 'Ahorro',
-    OTROS: 'Otros'
+    OTROS: 'Otros',
+    TRANSFERENCIA: 'Transferencia'
 };
+
+const PALETA_DINAMICA = [
+    '#38BDF8', '#818CF8', '#60A5FA', '#2DD4BF',
+    '#A78BFA', '#34D399', '#F472B6', '#FBBF24', '#22D3EE'
+];
+
+export function registrarCategorias(listaCategorias) {
+    if (!Array.isArray(listaCategorias)) {
+        return;
+    }
+    listaCategorias.forEach((cat) => {
+        if (!cat || !cat.clave) {
+            return;
+        }
+        const clave = String(cat.clave).toUpperCase();
+        if (cat.colorHex) {
+            CATEGORIAS_COLORES[clave] = String(cat.colorHex);
+        }
+        if (cat.nombre) {
+            CATEGORIAS_ETIQUETAS[clave] = String(cat.nombre);
+        }
+    });
+    if (ultimoResumen) {
+        updateCharts(ultimoResumen, ultimaCategoriaActiva);
+    }
+}
+
+export function colorCategoria(codigo) {
+    const clave = String(codigo || 'OTROS').toUpperCase();
+    if (CATEGORIAS_COLORES[clave]) {
+        return CATEGORIAS_COLORES[clave];
+    }
+    let hash = 0;
+    for (let i = 0; i < clave.length; i++) {
+        hash = ((hash << 5) - hash) + clave.charCodeAt(i);
+        hash |= 0;
+    }
+    return PALETA_DINAMICA[Math.abs(hash) % PALETA_DINAMICA.length] || CATEGORIAS_COLORES.OTROS;
+}
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -43,10 +83,6 @@ const FORMATEADOR_DECIMAL_1 = new Intl.NumberFormat('es-ES', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 1
 });
-
-export function colorCategoria(codigo) {
-    return CATEGORIAS_COLORES[codigo] || CATEGORIAS_COLORES.OTROS;
-}
 
 function etiquetaCategoria(codigo) {
     return CATEGORIAS_ETIQUETAS[codigo] || codigo || 'Otros';

@@ -2,6 +2,8 @@ package com.lamna.shared.exception;
 
 import com.lamna.chat.exception.ConversacionNoEncontradaException;
 import com.lamna.chat.routing.ProveedorNoDisponibleException;
+import com.lamna.finance.exception.CategoriaInvalidaException;
+import com.lamna.finance.exception.CategoriaNoEncontradaException;
 import com.lamna.finance.exception.CuentaCompartidaException;
 import com.lamna.finance.exception.DocumentoInvalidoException;
 import com.lamna.finance.exception.CuentaNoEncontradaException;
@@ -68,6 +70,8 @@ public class GlobalExceptionHandler {
             case SaldoInsuficienteException ignored -> HttpStatus.BAD_REQUEST;
             case FechaTransaccionInvalidaException ignored -> HttpStatus.BAD_REQUEST;
             case ConversacionNoEncontradaException ignored -> HttpStatus.NOT_FOUND;
+            case CategoriaNoEncontradaException ignored -> HttpStatus.NOT_FOUND;
+            case CategoriaInvalidaException ignored -> HttpStatus.BAD_REQUEST;
             case CuentaCompartidaException ignored -> HttpStatus.BAD_REQUEST;
             case DocumentoInvalidoException ignored -> HttpStatus.BAD_REQUEST;
             default -> HttpStatus.BAD_REQUEST;

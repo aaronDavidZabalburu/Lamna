@@ -3,12 +3,19 @@ package com.lamna.finance.ia;
 import com.lamna.chat.routing.ModelRouter;
 import com.lamna.chat.routing.ProveedorNoDisponibleException;
 import com.lamna.chat.routing.TaskType;
-import com.lamna.finance.entity.CategoriaTransaccion;
+import com.lamna.finance.entity.CategoriaUsuario;
 import com.lamna.finance.entity.TipoTransaccion;
+import com.lamna.finance.repository.CategoriaUsuarioRepository;
+import com.lamna.finance.repository.CuentaRepository;
+import com.lamna.finance.repository.TransaccionProgramadaRepository;
+import com.lamna.finance.repository.TransaccionRepository;
+import com.lamna.finance.repository.UsuarioRepository;
+import com.lamna.finance.service.CategoriaService;
 import com.lamna.shared.AsesorProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.client.ChatClient;
@@ -17,6 +24,7 @@ import org.springframework.web.client.ResourceAccessException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,6 +58,21 @@ class AnalisisTransaccionServiceTest {
     @Mock
     private ChatClient.CallResponseSpec geminiCallSpec;
 
+    @Mock
+    private CategoriaUsuarioRepository categoriaUsuarioRepository;
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private CuentaRepository cuentaRepository;
+
+    @Mock
+    private TransaccionRepository transaccionRepository;
+
+    @Mock
+    private TransaccionProgramadaRepository transaccionProgramadaRepository;
+
     private AnalisisTransaccionService service;
 
     @BeforeEach
@@ -70,14 +93,22 @@ class AnalisisTransaccionServiceTest {
                 .systemPrompts(Map.of("categorizador", "Eres un categorizador financiero."))
                 .build();
 
-        service = new AnalisisTransaccionService(modelRouter, asesorProperties);
+        CategoriaService categoriaService = new CategoriaService(
+                categoriaUsuarioRepository,
+                usuarioRepository,
+                cuentaRepository,
+                transaccionRepository,
+                transaccionProgramadaRepository
+        );
+
+        service = new AnalisisTransaccionService(modelRouter, asesorProperties, categoriaService);
     }
 
     @Test
     @SuppressWarnings("unchecked")
     void debeHacerFallbackASegundoClienteCuandoOllamaLanzaResourceAccessException() {
         CategorizacionDTO esperado = CategorizacionDTO.builder()
-                .categoria(CategoriaTransaccion.SUPERMERCADO)
+                .categoria("SUPERMERCADO")
                 .nivelConfianza(0.95)
                 .justificacion("Compra habitual de alimentación en supermercado.")
                 .build();
@@ -100,6 +131,37 @@ class AnalisisTransaccionServiceTest {
         assertThat(resultado).isEqualTo(esperado);
         verify(ollamaCallSpec).entity(CategorizacionDTO.class);
         verify(geminiCallSpec).entity(CategorizacionDTO.class);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void debeInyectarCategoriasPersonalizadasDelUsuarioEnPromptYAceptarlas() {
+        UUID usuarioId = UUID.randomUUID();
+        when(categoriaUsuarioRepository.existsByUsuarioId(usuarioId)).thenReturn(true);
+        when(categoriaUsuarioRepository.findByUsuarioIdOrderBySistemaDescNombreAsc(usuarioId)).thenReturn(List.of(
+                CategoriaUsuario.builder().id(UUID.randomUUID()).clave("GIMNASIO").nombre("Gimnasio").icono("fitness_center").colorHex("#38BDF8").sistema(false).build(),
+                CategoriaUsuario.builder().id(UUID.randomUUID()).clave("OTROS").nombre("Otros").icono("more_horiz").colorHex("#94A3B8").sistema(true).build()
+        ));
+
+        CategorizacionDTO respuestaIa = CategorizacionDTO.builder()
+                .categoria("gimnasio")
+                .nivelConfianza(0.92)
+                .justificacion("Cuota mensual del centro deportivo.")
+                .build();
+
+        when(ollamaClient.prompt()).thenReturn(ollamaRequestSpec);
+        when(ollamaRequestSpec.system(anyString())).thenReturn(ollamaRequestSpec);
+        when(ollamaRequestSpec.user(any(Consumer.class))).thenReturn(ollamaRequestSpec);
+        when(ollamaRequestSpec.call()).thenReturn(ollamaCallSpec);
+        when(ollamaCallSpec.entity(CategorizacionDTO.class)).thenReturn(respuestaIa);
+
+        CategorizacionDTO resultado = service.categorizar(usuarioId, "Cuota Basic-Fit", TipoTransaccion.GASTO);
+
+        assertThat(resultado.categoria()).isEqualTo("GIMNASIO");
+
+        ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
+        verify(ollamaRequestSpec).system(promptCaptor.capture());
+        assertThat(promptCaptor.getValue()).contains("GIMNASIO (Gimnasio)");
     }
 
     @Test

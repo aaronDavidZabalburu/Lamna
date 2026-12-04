@@ -1,6 +1,5 @@
 package com.lamna.finance.dto;
 
-import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoTransaccion;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,8 +25,8 @@ public record TransaccionResponseDTO(
         @NotNull
         TipoTransaccion tipo,
 
-        @NotNull
-        CategoriaTransaccion categoria,
+        @NotBlank
+        String categoria,
 
         @NotNull
         LocalDateTime fecha,
@@ -35,6 +34,8 @@ public record TransaccionResponseDTO(
         @NotNull
         UUID cuentaId,
 
-        String cuentaNombre
+        String cuentaNombre,
+
+        UUID transferenciaGrupoId
 ) {
 }

@@ -490,10 +490,11 @@ dialog.lamna-dialog.lamna-dialog-wide {
 }
 
 /* ==========================================================================
-   Tarjetas de Cuentas con botón de borrado discreto y scroll vertical sutil
+   Tarjetas de Cuentas con botón de borrado discreto y scroll vertical completo
    ========================================================================== */
 .accounts-scroll {
-    max-height: 222px;
+    flex: 1 1 0%;
+    min-height: 0;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--md-outline-strong) transparent;
@@ -1653,4 +1654,182 @@ span.flatpickr-weekday {
 .doc-validation-status.is-rejected {
     background: color-mix(in srgb, var(--md-negative) 14%, transparent);
     color: var(--md-negative);
+}
+
+/* =========================================================================
+   FASE 12.5: Pestañas Resumen/Movimientos, Notificaciones, Categorías e Iconos
+   ========================================================================= */
+
+/* Badge contador dentro de botones segmentados (ej. Movimientos) */
+.segmented-btn-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 16px;
+    padding: 0 5px;
+    margin-left: 4px;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-surface-container);
+    color: var(--md-on-surface-variant);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.segmented-btn.is-active .segmented-btn-badge,
+.segmented-btn[aria-pressed="true"] .segmented-btn-badge {
+    background-color: color-mix(in srgb, var(--md-on-primary) 18%, transparent);
+    color: var(--md-on-primary);
+}
+
+/* Campana de notificaciones y Popover de recordatorio nocturno */
+.notif-badge-dot {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background-color: var(--md-accent);
+    box-shadow: 0 0 0 2px var(--md-surface-container-high);
+    animation: lamnaSyncPulse 2s ease-in-out infinite;
+}
+
+.notif-popover {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 50;
+    width: min(320px, calc(100vw - 1.5rem));
+    padding: 14px;
+    border-radius: 18px;
+    background-color: var(--md-surface-container);
+    border: 1px solid var(--md-outline-strong);
+    box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.42);
+    transform-origin: top right;
+}
+
+/* Rejilla visual de iconos Material Symbols Rounded (#modal-categorias) */
+.icon-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+    gap: 6px;
+}
+
+.icon-picker-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    border-radius: 11px;
+    background-color: var(--md-surface-container-high);
+    color: var(--md-on-surface-variant);
+    border: 1px solid var(--md-outline-variant);
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 110ms ease;
+}
+
+.icon-picker-btn:hover {
+    background-color: var(--md-surface-container-highest);
+    color: var(--md-on-surface);
+}
+
+.icon-picker-btn.is-active,
+.icon-picker-btn[aria-pressed="true"] {
+    background-color: var(--md-accent-soft);
+    color: var(--md-accent);
+    border-color: var(--md-accent);
+}
+
+.icon-picker-btn:active {
+    transform: scale(0.94);
+}
+
+/* Selector de color sobrio para categorías */
+.color-swatch-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 130ms ease, box-shadow 130ms ease, border-color 130ms ease;
+}
+
+.color-swatch-btn:hover {
+    transform: scale(1.1);
+}
+
+.color-swatch-btn.is-active,
+.color-swatch-btn[aria-pressed="true"] {
+    border-color: var(--md-on-surface);
+    box-shadow: 0 0 0 2px var(--md-surface-container);
+    transform: scale(1.12);
+}
+
+/* Filas del gestor de categorías */
+.cat-manager-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 14px;
+    background-color: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    transition: border-color 140ms ease;
+}
+
+.cat-manager-row:hover {
+    border-color: var(--md-outline-strong);
+}
+
+/* Select compacto de filtro de cuenta en pestaña Movimientos */
+.filter-select-pill {
+    height: 34px;
+    padding: 0 28px 0 12px;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-surface-container-high);
+    color: var(--md-on-surface-variant);
+    border: 1px solid var(--md-outline-variant);
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.filter-select-pill:hover {
+    background-color: var(--md-surface-container-highest);
+    color: var(--md-on-surface);
+}
+
+.filter-select-pill.is-active {
+    background-color: var(--md-accent-soft);
+    color: var(--md-accent);
+    border-color: var(--md-accent);
+}
+
+/* Botón de acción rápida dentro de un Toast persistente */
+.toast-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-accent);
+    color: var(--md-on-accent);
+    border: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 140ms ease;
+}
+
+.toast-action-btn:hover {
+    opacity: 0.9;
 }
