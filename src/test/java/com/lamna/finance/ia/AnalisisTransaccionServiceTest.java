@@ -78,10 +78,11 @@ class AnalisisTransaccionServiceTest {
     @BeforeEach
     void setUp() {
         ModelRouter modelRouter = new ModelRouter(
-                chatClientSimple,
+                Optional.of(chatClientSimple),
                 Optional.empty(),
-                ollamaClient,
-                Optional.of(geminiClient)
+                Optional.of(ollamaClient),
+                Optional.of(geminiClient),
+                true
         );
 
         AsesorProperties asesorProperties = AsesorProperties.builder()

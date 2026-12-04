@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -17,7 +18,8 @@ import java.util.Optional;
 /**
  * Strategy: cada {@link TaskType} se resuelve a un {@link ChatClient} concreto
  * o a una cadena ordenada de clientes con respaldo (fallback).
- * Gemini es opcional: solo existe cuando el perfil 'gemini' está activo.
+ * Si {@code lamna.ia.ollama.enabled=false} o los clientes de Ollama no están presentes,
+ * todas las tareas se enrutan automáticamente a Gemini sin intentar conectar a Ollama.
  */
 @Slf4j
 @Service
@@ -25,41 +27,62 @@ import java.util.Optional;
 public class ModelRouter {
 
     @Qualifier("chatClientSimple")
-    private final ChatClient chatClientSimple;
+    private final Optional<ChatClient> chatClientSimple;
 
     @Qualifier("chatClientGemini")
     private final Optional<ChatClient> chatClientGemini;
 
     @Qualifier("chatClientStatelessOllama")
-    private final ChatClient chatClientStatelessOllama;
+    private final Optional<ChatClient> chatClientStatelessOllama;
 
     @Qualifier("chatClientStatelessGemini")
     private final Optional<ChatClient> chatClientStatelessGemini;
+
+    @Value("${lamna.ia.ollama.enabled:true}")
+    private final boolean ollamaEnabled;
 
     private final Map<TaskType, ChatClient> clientes = new EnumMap<>(TaskType.class);
 
     @PostConstruct
     void registrarClientes() {
-        clientes.put(TaskType.CHAT_SIMPLE, chatClientSimple);
-        clientes.put(TaskType.CATEGORIZAR_GASTO, chatClientStatelessOllama);
+        Optional<ChatClient> ollamaSimple = ollamaSimpleActivo();
+        Optional<ChatClient> ollamaStateless = ollamaStatelessActivo();
+        Optional<ChatClient> gemini = geminiActivo();
+        Optional<ChatClient> geminiStateless = geminiStatelessActivo();
 
-        chatClientGemini.ifPresentOrElse(
-                gemini -> clientes.put(TaskType.ASESOR_FINANCIERO, gemini),
+        if (!ollamaEnabled) {
+            log.info("Ollama deshabilitado (lamna.ia.ollama.enabled=false): enrutando todas las tareas a Gemini");
+        }
+
+        ollamaSimple.or(() -> gemini).or(() -> geminiStateless).ifPresentOrElse(
+                cliente -> clientes.put(TaskType.CHAT_SIMPLE, cliente),
+                () -> log.warn("Sin proveedor disponible para la tarea {}", TaskType.CHAT_SIMPLE)
+        );
+
+        ollamaStateless.or(() -> geminiStateless).or(() -> gemini).ifPresentOrElse(
+                cliente -> clientes.put(TaskType.CATEGORIZAR_GASTO, cliente),
+                () -> log.warn("Sin proveedor disponible para la tarea {}", TaskType.CATEGORIZAR_GASTO)
+        );
+
+        gemini.or(() -> geminiStateless).ifPresentOrElse(
+                cliente -> clientes.put(TaskType.ASESOR_FINANCIERO, cliente),
                 () -> log.warn("Gemini no disponible: la tarea {} quedará sin proveedor", TaskType.ASESOR_FINANCIERO)
         );
 
-        chatClientStatelessGemini.ifPresentOrElse(
-                gemini -> clientes.put(TaskType.ANALIZAR_DOCUMENTO, gemini),
+        geminiStateless.or(() -> gemini).ifPresentOrElse(
+                cliente -> clientes.put(TaskType.ANALIZAR_DOCUMENTO, cliente),
                 () -> log.warn("Gemini no disponible: la tarea {} quedará sin proveedor", TaskType.ANALIZAR_DOCUMENTO)
         );
 
-        if (chatClientStatelessGemini.isPresent()) {
+        if (ollamaStateless.isPresent() && geminiStateless.isPresent()) {
             log.info("Fallback stateless de Gemini habilitado para {}", TaskType.CATEGORIZAR_GASTO);
-        } else {
+        } else if (ollamaStateless.isPresent()) {
             log.info("Fallback stateless de Gemini no disponible para {} (solo Ollama)", TaskType.CATEGORIZAR_GASTO);
+        } else if (geminiStateless.isPresent() || gemini.isPresent()) {
+            log.info("Modo solo Gemini activo para {}", TaskType.CATEGORIZAR_GASTO);
         }
 
-        log.info("ModelRouter inicializado. Tareas registradas: {}", clientes.keySet());
+        log.info("ModelRouter inicializado (ollamaEnabled={}). Tareas registradas: {}", ollamaEnabled, clientes.keySet());
     }
 
     public ChatClient getCliente(TaskType tarea) {
@@ -72,16 +95,27 @@ public class ModelRouter {
     }
 
     public List<ChatClient> getClientesConFallback(TaskType tarea) {
+        Optional<ChatClient> ollamaSimple = ollamaSimpleActivo();
+        Optional<ChatClient> ollamaStateless = ollamaStatelessActivo();
+        Optional<ChatClient> gemini = geminiActivo();
+        Optional<ChatClient> geminiStateless = geminiStatelessActivo();
+
         List<ChatClient> cadena = switch (tarea) {
             case CATEGORIZAR_GASTO -> {
                 List<ChatClient> candidatos = new ArrayList<>();
-                candidatos.add(chatClientStatelessOllama);
-                chatClientStatelessGemini.ifPresent(candidatos::add);
+                ollamaStateless.ifPresent(candidatos::add);
+                geminiStateless.or(() -> gemini).ifPresent(candidatos::add);
                 yield List.copyOf(candidatos);
             }
-            case CHAT_SIMPLE -> List.of(chatClientSimple);
-            case ASESOR_FINANCIERO -> chatClientGemini.map(List::of).orElseGet(List::of);
-            case ANALIZAR_DOCUMENTO -> chatClientStatelessGemini.map(List::of).orElseGet(List::of);
+            case CHAT_SIMPLE -> ollamaSimple.or(() -> gemini).or(() -> geminiStateless)
+                    .map(List::of)
+                    .orElseGet(List::of);
+            case ASESOR_FINANCIERO -> gemini.or(() -> geminiStateless)
+                    .map(List::of)
+                    .orElseGet(List::of);
+            case ANALIZAR_DOCUMENTO -> geminiStateless.or(() -> gemini)
+                    .map(List::of)
+                    .orElseGet(List::of);
         };
 
         if (cadena.isEmpty()) {
@@ -94,5 +128,21 @@ public class ModelRouter {
 
     public Map<TaskType, ChatClient> getClientesRegistrados() {
         return Collections.unmodifiableMap(clientes);
+    }
+
+    private Optional<ChatClient> ollamaSimpleActivo() {
+        return ollamaEnabled && chatClientSimple != null ? chatClientSimple : Optional.empty();
+    }
+
+    private Optional<ChatClient> ollamaStatelessActivo() {
+        return ollamaEnabled && chatClientStatelessOllama != null ? chatClientStatelessOllama : Optional.empty();
+    }
+
+    private Optional<ChatClient> geminiActivo() {
+        return chatClientGemini != null ? chatClientGemini : Optional.empty();
+    }
+
+    private Optional<ChatClient> geminiStatelessActivo() {
+        return chatClientStatelessGemini != null ? chatClientStatelessGemini : Optional.empty();
     }
 }

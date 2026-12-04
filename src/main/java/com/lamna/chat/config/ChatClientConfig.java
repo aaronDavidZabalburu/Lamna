@@ -14,6 +14,8 @@ import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -27,14 +29,14 @@ public class ChatClientConfig {
     private static final String PROMPT_ASESOR = "asesor";
 
     @Bean(name = "geminiResilientChatModel")
-    @Profile("gemini")
+    @Profile({"gemini", "prod"})
     public ChatModel geminiResilientChatModel(
             @Value("${spring.ai.google.genai.api-key:${GEMINI_API_KEY:${Gemini_API_KEY:}}}") String apiKey,
             @Value("${spring.ai.google.genai.chat.options.model:gemini-2.5-flash}") String modelo
     ) {
         String cleanKey = apiKey != null ? apiKey.trim() : "";
         Assert.hasText(cleanKey,
-                "El perfil 'gemini' está activo pero GEMINI_API_KEY no está definida. "
+                "El perfil 'gemini'/'prod' está activo pero GEMINI_API_KEY no está definida. "
                         + "Define la variable de entorno o desactiva el perfil.");
 
         log.info("Registrando ChatModel resiliente 'geminiResilientChatModel' sobre Google GenAI (modelo: {})", modelo);
@@ -76,6 +78,8 @@ public class ChatClientConfig {
     }
 
     @Bean(name = "chatClientSimple")
+    @ConditionalOnBean(OllamaChatModel.class)
+    @ConditionalOnProperty(name = "lamna.ia.ollama.enabled", havingValue = "true", matchIfMissing = true)
     public ChatClient chatClientSimple(
             OllamaChatModel ollamaChatModel,
             AsesorProperties asesor,
@@ -89,7 +93,7 @@ public class ChatClientConfig {
     }
 
     @Bean(name = "chatClientGemini")
-    @Profile("gemini")
+    @Profile({"gemini", "prod"})
     public ChatClient chatClientGemini(
             @Qualifier("geminiResilientChatModel") ChatModel geminiResilientChatModel,
             AsesorProperties asesor,
@@ -103,13 +107,15 @@ public class ChatClientConfig {
     }
 
     @Bean(name = "chatClientStatelessOllama")
+    @ConditionalOnBean(OllamaChatModel.class)
+    @ConditionalOnProperty(name = "lamna.ia.ollama.enabled", havingValue = "true", matchIfMissing = true)
     public ChatClient chatClientStatelessOllama(OllamaChatModel ollamaChatModel) {
         log.info("Registrando ChatClient stateless 'chatClientStatelessOllama' sobre Ollama");
         return ChatClient.builder(ollamaChatModel).build();
     }
 
     @Bean(name = "chatClientStatelessGemini")
-    @Profile("gemini")
+    @Profile({"gemini", "prod"})
     public ChatClient chatClientStatelessGemini(
             @Qualifier("geminiResilientChatModel") ChatModel geminiResilientChatModel
     ) {

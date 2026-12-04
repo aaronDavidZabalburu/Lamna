@@ -30,10 +30,11 @@ class ModelRouterTest {
     @Test
     void getClientesConFallbackParaCategorizarDebeDevolverPrimeroOllamaStatelessYLuegoGeminiStateless() {
         ModelRouter router = new ModelRouter(
-                chatClientSimple,
+                Optional.of(chatClientSimple),
                 Optional.of(chatClientGemini),
-                chatClientStatelessOllama,
-                Optional.of(chatClientStatelessGemini)
+                Optional.of(chatClientStatelessOllama),
+                Optional.of(chatClientStatelessGemini),
+                true
         );
         router.registrarClientes();
 
@@ -46,10 +47,11 @@ class ModelRouterTest {
     @Test
     void getClientesConFallbackParaCategorizarSinGeminiDebeDevolverSoloOllamaStateless() {
         ModelRouter router = new ModelRouter(
-                chatClientSimple,
+                Optional.of(chatClientSimple),
                 Optional.empty(),
-                chatClientStatelessOllama,
-                Optional.empty()
+                Optional.of(chatClientStatelessOllama),
+                Optional.empty(),
+                true
         );
         router.registrarClientes();
 
@@ -61,10 +63,11 @@ class ModelRouterTest {
     @Test
     void getClientesConFallbackDebeLanzarProveedorNoDisponibleCuandoNoHayClienteParaAsesor() {
         ModelRouter router = new ModelRouter(
-                chatClientSimple,
+                Optional.of(chatClientSimple),
                 Optional.empty(),
-                chatClientStatelessOllama,
-                Optional.empty()
+                Optional.of(chatClientStatelessOllama),
+                Optional.empty(),
+                true
         );
         router.registrarClientes();
 
@@ -75,10 +78,11 @@ class ModelRouterTest {
     @Test
     void getClienteParaAnalizarDocumentoDebeUsarGeminiStateless() {
         ModelRouter router = new ModelRouter(
-                chatClientSimple,
+                Optional.of(chatClientSimple),
                 Optional.of(chatClientGemini),
-                chatClientStatelessOllama,
-                Optional.of(chatClientStatelessGemini)
+                Optional.of(chatClientStatelessOllama),
+                Optional.of(chatClientStatelessGemini),
+                true
         );
         router.registrarClientes();
 
@@ -90,14 +94,54 @@ class ModelRouterTest {
     @Test
     void getClienteParaAnalizarDocumentoSinGeminiDebeLanzarProveedorNoDisponible() {
         ModelRouter router = new ModelRouter(
-                chatClientSimple,
+                Optional.of(chatClientSimple),
                 Optional.empty(),
-                chatClientStatelessOllama,
-                Optional.empty()
+                Optional.of(chatClientStatelessOllama),
+                Optional.empty(),
+                true
         );
         router.registrarClientes();
 
         assertThatThrownBy(() -> router.getCliente(TaskType.ANALIZAR_DOCUMENTO))
                 .isInstanceOf(ProveedorNoDisponibleException.class);
+    }
+
+    @Test
+    void cuandoOllamaEstaDeshabilitadoTodasLasTareasSeEnrutanAGeminiSinUsarOllama() {
+        ModelRouter router = new ModelRouter(
+                Optional.of(chatClientSimple),
+                Optional.of(chatClientGemini),
+                Optional.of(chatClientStatelessOllama),
+                Optional.of(chatClientStatelessGemini),
+                false
+        );
+        router.registrarClientes();
+
+        assertThat(router.getCliente(TaskType.CHAT_SIMPLE)).isSameAs(chatClientGemini);
+        assertThat(router.getCliente(TaskType.ASESOR_FINANCIERO)).isSameAs(chatClientGemini);
+        assertThat(router.getCliente(TaskType.CATEGORIZAR_GASTO)).isSameAs(chatClientStatelessGemini);
+        assertThat(router.getCliente(TaskType.ANALIZAR_DOCUMENTO)).isSameAs(chatClientStatelessGemini);
+
+        assertThat(router.getClientesConFallback(TaskType.CHAT_SIMPLE)).containsExactly(chatClientGemini);
+        assertThat(router.getClientesConFallback(TaskType.CATEGORIZAR_GASTO)).containsExactly(chatClientStatelessGemini);
+        assertThat(router.getClientesConFallback(TaskType.ASESOR_FINANCIERO)).containsExactly(chatClientGemini);
+        assertThat(router.getClientesConFallback(TaskType.ANALIZAR_DOCUMENTO)).containsExactly(chatClientStatelessGemini);
+    }
+
+    @Test
+    void cuandoClientesOllamaSonVaciosTodasLasTareasSeEnrutanAGeminiSinExcepciones() {
+        ModelRouter router = new ModelRouter(
+                Optional.empty(),
+                Optional.of(chatClientGemini),
+                Optional.empty(),
+                Optional.of(chatClientStatelessGemini),
+                true
+        );
+        router.registrarClientes();
+
+        assertThat(router.getCliente(TaskType.CHAT_SIMPLE)).isSameAs(chatClientGemini);
+        assertThat(router.getCliente(TaskType.ASESOR_FINANCIERO)).isSameAs(chatClientGemini);
+        assertThat(router.getCliente(TaskType.CATEGORIZAR_GASTO)).isSameAs(chatClientStatelessGemini);
+        assertThat(router.getCliente(TaskType.ANALIZAR_DOCUMENTO)).isSameAs(chatClientStatelessGemini);
     }
 }

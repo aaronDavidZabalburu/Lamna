@@ -1,0 +1,13 @@
+.git
+.gitignore
+target
+.idea
+.vscode
+.env
+.env.*
+*.log
+backups
+docker-compose*.yml
+Caddyfile
+scripts
+README.md

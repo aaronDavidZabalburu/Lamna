@@ -76,6 +76,7 @@ out/
 mysql-data/
 db-data/
 volumes/
+backups/
 
 # =========================
 # Sistema Operativo

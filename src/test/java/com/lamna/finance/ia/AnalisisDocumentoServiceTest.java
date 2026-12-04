@@ -69,10 +69,11 @@ class AnalisisDocumentoServiceTest {
     @BeforeEach
     void setUp() {
         ModelRouter modelRouter = new ModelRouter(
-                chatClientSimple,
+                Optional.of(chatClientSimple),
                 Optional.empty(),
-                ollamaStateless,
-                Optional.of(geminiStateless)
+                Optional.of(ollamaStateless),
+                Optional.of(geminiStateless),
+                true
         );
         ReflectionTestUtils.invokeMethod(modelRouter, "registrarClientes");
         categoriaService = new CategoriaService(
@@ -162,10 +163,11 @@ class AnalisisDocumentoServiceTest {
     @Test
     void analizarDocumentoDebeLanzarProveedorNoDisponibleCuandoNoHayGemini() {
         ModelRouter routerSinGemini = new ModelRouter(
-                chatClientSimple,
+                Optional.of(chatClientSimple),
                 Optional.empty(),
-                ollamaStateless,
-                Optional.empty()
+                Optional.of(ollamaStateless),
+                Optional.empty(),
+                true
         );
         AnalisisDocumentoService serviceSinGemini = new AnalisisDocumentoService(routerSinGemini, categoriaService);
 
