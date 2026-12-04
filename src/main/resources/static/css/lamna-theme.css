@@ -1,0 +1,793 @@
+/* ==========================================================================
+   Lamna Design System — Material Design 3 (Monocromo Editorial + Lima)
+   ========================================================================== */
+
+:root {
+    color-scheme: light;
+
+    /* Superficies y elevación tonal (Modo Claro) */
+    --md-surface: #F6F6F3;
+    --md-surface-container: #FFFFFF;
+    --md-surface-container-high: #EFEFEA;
+    --md-surface-container-highest: #E5E5DF;
+
+    /* Acción principal y acento editorial */
+    --md-primary: #18181B;
+    --md-on-primary: #FAFAF8;
+    --md-accent-lime: #BEF264;
+    --md-on-accent-lime: #1A2E05;
+    --md-primary-container: #E4F7B8;
+    --md-on-primary-container: #1A2E05;
+
+    /* Tipografía y contornos sutiles */
+    --md-on-surface: #141413;
+    --md-on-surface-variant: #63635E;
+    --md-outline-variant: #E2E2DC;
+
+    /* Semántica financiera */
+    --md-positive: #15803D;
+    --md-positive-container: #DCFCE7;
+    --md-negative: #DC2626;
+    --md-negative-container: #FEE2E2;
+
+    /* Escenario y fondos translúcidos */
+    --md-nav-bg: rgba(255, 255, 255, 0.88);
+    --md-scrim: rgba(20, 20, 19, 0.42);
+    --md-brand-bg: #18181B;
+    --md-brand-fg: #D9F99D;
+
+    /* Paleta editorial sobria para segmentos de categoría */
+    --cat-tone-1: #18181B;
+    --cat-tone-2: #65A30D;
+    --cat-tone-3: #52525B;
+    --cat-tone-4: #A1A1AA;
+    --cat-tone-5: #84CC16;
+    --cat-tone-6: #D4D4D8;
+
+    /* Geometría Material You */
+    --radius-card: 24px;
+    --radius-sheet: 28px;
+    --radius-pill: 9999px;
+}
+
+html.dark {
+    color-scheme: dark;
+
+    /* Superficies y elevación tonal (Modo Oscuro) */
+    --md-surface: #111111;
+    --md-surface-container: #1A1A1A;
+    --md-surface-container-high: #242424;
+    --md-surface-container-highest: #2E2E2E;
+
+    /* Acción principal y acento editorial */
+    --md-primary: #D9F99D;
+    --md-on-primary: #141F06;
+    --md-accent-lime: #D9F99D;
+    --md-on-accent-lime: #141F06;
+    --md-primary-container: #263315;
+    --md-on-primary-container: #ECFCCB;
+
+    /* Tipografía y contornos sutiles */
+    --md-on-surface: #F4F4F2;
+    --md-on-surface-variant: #A3A39E;
+    --md-outline-variant: #2C2C2A;
+
+    /* Semántica financiera */
+    --md-positive: #86EFAC;
+    --md-positive-container: rgba(134, 239, 172, 0.12);
+    --md-negative: #FCA5A5;
+    --md-negative-container: rgba(252, 165, 165, 0.12);
+
+    /* Escenario y fondos translúcidos */
+    --md-nav-bg: rgba(26, 26, 26, 0.88);
+    --md-scrim: rgba(0, 0, 0, 0.68);
+    --md-brand-bg: #D9F99D;
+    --md-brand-fg: #141F06;
+
+    /* Paleta editorial sobria para segmentos de categoría */
+    --cat-tone-1: #D9F99D;
+    --cat-tone-2: #A3E635;
+    --cat-tone-3: #E4E4E7;
+    --cat-tone-4: #A1A1AA;
+    --cat-tone-5: #52525B;
+    --cat-tone-6: #3F3F46;
+}
+
+/* Base & Tipografía */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--md-surface);
+    color: var(--md-on-surface);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--md-surface);
+    color: var(--md-on-surface);
+    transition: background-color 180ms ease, color 180ms ease;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+.hidden,
+[hidden] {
+    display: none !important;
+}
+
+/* Material Symbols Rounded */
+.material-symbols-rounded {
+    font-family: 'Material Symbols Rounded';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 20px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    user-select: none;
+    font-variation-settings: 'FILL' 0, 'wght' 450, 'GRAD' 0, 'opsz' 24;
+    transition: font-variation-settings 160ms ease, transform 160ms ease;
+}
+
+.material-symbols-rounded.icon-sm {
+    font-size: 18px;
+}
+
+.material-symbols-rounded.icon-lg {
+    font-size: 24px;
+}
+
+.icon-filled,
+[aria-pressed="true"] .material-symbols-rounded,
+.is-active .material-symbols-rounded {
+    font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+/* Marca vectorial Lamna */
+.lamna-brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--md-brand-bg);
+    color: var(--md-brand-fg);
+    border-radius: var(--radius-pill);
+    flex-shrink: 0;
+}
+
+/* Tarjetas Material You (elevación tonal sólida, sin sombras pesadas) */
+.m3-card {
+    background-color: var(--md-surface-container);
+    border-radius: var(--radius-card);
+    border: 1px solid var(--md-outline-variant);
+    transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.m3-card-tonal {
+    background-color: var(--md-surface-container-high);
+    border-radius: var(--radius-card);
+    border: 1px solid transparent;
+    transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.m3-card-primary {
+    background-color: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+    border-radius: var(--radius-card);
+    border: 1px solid transparent;
+    transition: background-color 180ms ease;
+}
+
+/* Top Pill Navigation */
+.top-pill-nav {
+    background-color: var(--md-nav-bg);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--radius-card);
+}
+
+@media (min-width: 1024px) {
+    .top-pill-nav {
+        border-radius: var(--radius-pill);
+    }
+}
+
+/* Segmented Control en píldora */
+.segmented-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-surface-container-high);
+}
+
+.segmented-btn {
+    border: 0;
+    background: transparent;
+    color: var(--md-on-surface-variant);
+    border-radius: var(--radius-pill);
+    padding: 6px 14px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 160ms ease, color 160ms ease;
+    white-space: nowrap;
+}
+
+.segmented-btn:hover {
+    color: var(--md-on-surface);
+}
+
+.segmented-btn.is-active,
+.segmented-btn[aria-pressed="true"] {
+    background-color: var(--md-primary);
+    color: var(--md-on-primary);
+}
+
+/* Botones en píldora */
+.btn-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--radius-pill);
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color 160ms ease, color 160ms ease, transform 120ms ease, border-color 160ms ease, opacity 160ms ease;
+    white-space: nowrap;
+}
+
+.btn-pill:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.btn-pill:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+
+.btn-pill-primary {
+    background-color: var(--md-primary);
+    color: var(--md-on-primary);
+}
+
+.btn-pill-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+}
+
+.btn-pill-tonal {
+    background-color: var(--md-surface-container-high);
+    color: var(--md-on-surface);
+}
+
+.btn-pill-tonal:hover:not(:disabled) {
+    background-color: var(--md-surface-container-highest);
+}
+
+.btn-pill-accent {
+    background-color: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+}
+
+.btn-pill-accent:hover:not(:disabled) {
+    filter: brightness(0.97);
+}
+
+html.dark .btn-pill-accent:hover:not(:disabled) {
+    filter: brightness(1.12);
+}
+
+.btn-pill-ghost {
+    background-color: transparent;
+    color: var(--md-on-surface-variant);
+}
+
+.btn-pill-ghost:hover:not(:disabled) {
+    background-color: var(--md-surface-container-high);
+    color: var(--md-on-surface);
+}
+
+.btn-icon-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-surface-container-high);
+    color: var(--md-on-surface-variant);
+    border: 1px solid transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+.btn-icon-pill:hover {
+    background-color: var(--md-surface-container-highest);
+    color: var(--md-on-surface);
+}
+
+.btn-icon-pill:active {
+    transform: scale(0.95);
+}
+
+/* Inputs en píldora y campos M3 */
+.m3-input,
+.m3-select {
+    width: 100%;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-surface-container-high);
+    color: var(--md-on-surface);
+    border: 1.5px solid transparent;
+    padding: 12px 18px;
+    font-size: 0.9375rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.m3-input:focus,
+.m3-select:focus {
+    border-color: var(--md-primary);
+    background-color: var(--md-surface-container);
+}
+
+.m3-input::placeholder {
+    color: var(--md-on-surface-variant);
+}
+
+/* Tarjetas Wallet de Cuentas */
+.account-wallet-card {
+    width: 100%;
+    text-align: left;
+    border-radius: 20px;
+    background-color: var(--md-surface-container-high);
+    color: var(--md-on-surface);
+    border: 1.5px solid transparent;
+    padding: 16px 18px;
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+
+.account-wallet-card:hover {
+    background-color: var(--md-surface-container-highest);
+}
+
+.account-wallet-card.is-active,
+.account-wallet-card[aria-pressed="true"] {
+    background-color: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+    border-color: var(--md-accent-lime);
+}
+
+.account-wallet-card.is-active .account-meta,
+.account-wallet-card[aria-pressed="true"] .account-meta {
+    color: var(--md-on-primary-container);
+    opacity: 0.82;
+}
+
+.account-wallet-card.is-active .account-icon-wrap,
+.account-wallet-card[aria-pressed="true"] .account-icon-wrap {
+    background-color: var(--md-accent-lime);
+    color: var(--md-on-accent-lime);
+}
+
+/* Chips de filtro y chips de categoría en modal */
+.m3-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-surface-container-high);
+    color: var(--md-on-surface-variant);
+    border: 1.5px solid transparent;
+    padding: 7px 14px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+.m3-chip:hover {
+    background-color: var(--md-surface-container-highest);
+    color: var(--md-on-surface);
+}
+
+.m3-chip.is-active,
+.m3-chip[aria-pressed="true"] {
+    background-color: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+    border-color: var(--md-accent-lime);
+    font-weight: 600;
+}
+
+@keyframes chipAiGlow {
+    0% {
+        box-shadow: 0 0 0 0 rgba(190, 242, 100, 0.72);
+        transform: scale(1);
+    }
+    45% {
+        box-shadow: 0 0 0 8px rgba(190, 242, 100, 0);
+        transform: scale(1.04);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(190, 242, 100, 0);
+        transform: scale(1);
+    }
+}
+
+.chip-ai-highlight {
+    animation: chipAiGlow 850ms cubic-bezier(0.22, 1, 0.36, 1) 2;
+}
+
+/* Barra segmentada de Pulso de Gasto */
+.pulse-bar-track {
+    display: flex;
+    width: 100%;
+    height: 14px;
+    gap: 3px;
+    padding: 2px;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-surface-container-high);
+    overflow: hidden;
+}
+
+.pulse-bar-segment {
+    height: 100%;
+    min-width: 8px;
+    border-radius: var(--radius-pill);
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    transition: opacity 180ms ease, transform 160ms ease, flex-basis 300ms ease;
+}
+
+.pulse-bar-segment:hover {
+    transform: scaleY(1.12);
+}
+
+.pulse-bar-segment.is-dimmed {
+    opacity: 0.28;
+}
+
+/* Filas de movimientos */
+.tx-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    transition: background-color 140ms ease;
+}
+
+.tx-row:hover {
+    background-color: var(--md-surface-container-high);
+}
+
+/* Scroll horizontal limpio sin barras intrusivas */
+.no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+/* Estado Skeleton sutil al recargar /api/finanzas/resumen */
+@keyframes lamnaSkeletonPulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.45;
+    }
+}
+
+.is-loading .skeleton-target {
+    animation: lamnaSkeletonPulse 1.1s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   Modales <dialog>: Bottom Sheet (< 640px) y centrado (>= 640px)
+   ========================================================================== */
+dialog.lamna-dialog {
+    padding: 0;
+    border: 1px solid var(--md-outline-variant);
+    background-color: var(--md-surface-container);
+    color: var(--md-on-surface);
+    width: calc(100% - 2rem);
+    max-width: 31rem;
+    max-height: 90dvh;
+    border-radius: var(--radius-card);
+    overflow: hidden;
+}
+
+dialog.lamna-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    animation: dialogScaleIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+dialog.lamna-dialog::backdrop {
+    background-color: var(--md-scrim);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+.sheet-handle {
+    display: none;
+    width: 36px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-outline-variant);
+    margin: 10px auto 2px;
+    flex-shrink: 0;
+}
+
+@keyframes dialogScaleIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes sheetSlideUp {
+    from {
+        opacity: 0.4;
+        transform: translateY(100%);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (max-width: 639px) {
+    dialog.lamna-dialog {
+        margin: auto 0 0 0;
+        width: 100%;
+        max-width: 100%;
+        max-height: 92dvh;
+        border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+        border-bottom: 0;
+    }
+
+    dialog.lamna-dialog[open] {
+        animation: sheetSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sheet-handle {
+        display: block;
+    }
+}
+
+/* ==========================================================================
+   Toasts flotantes en píldora
+   ========================================================================== */
+.toast-stack {
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: min(420px, calc(100vw - 32px));
+    pointer-events: none;
+}
+
+@media (max-width: 639px) {
+    .toast-stack {
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        width: calc(100vw - 32px);
+        align-items: center;
+    }
+}
+
+.lamna-toast {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-on-surface);
+    color: var(--md-surface);
+    border: 1px solid var(--md-outline-variant);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.35;
+    animation: toastEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.lamna-toast.toast-success {
+    background-color: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+    border-color: var(--md-accent-lime);
+}
+
+.lamna-toast.toast-error {
+    background-color: var(--md-negative-container);
+    color: var(--md-negative);
+    border-color: transparent;
+}
+
+.lamna-toast.is-leaving {
+    opacity: 0;
+    transform: translateY(8px);
+}
+
+@keyframes toastEnter {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ==========================================================================
+   Flatpickr — Tema Material 3 mapeado a tokens --md-*
+   ========================================================================== */
+.flatpickr-calendar {
+    background: var(--md-surface-container) !important;
+    border: 1px solid var(--md-outline-variant) !important;
+    border-radius: var(--radius-card) !important;
+    box-shadow: none !important;
+    color: var(--md-on-surface) !important;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    padding: 12px !important;
+    width: auto !important;
+}
+
+.flatpickr-calendar::before,
+.flatpickr-calendar::after {
+    display: none !important;
+}
+
+.flatpickr-months {
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.flatpickr-months .flatpickr-month {
+    background: transparent !important;
+    color: var(--md-on-surface) !important;
+    fill: var(--md-on-surface) !important;
+    height: 36px;
+}
+
+.flatpickr-current-month {
+    font-size: 0.95rem !important;
+    font-weight: 600 !important;
+    color: var(--md-on-surface) !important;
+    padding-top: 4px !important;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-current-month input.cur-year {
+    color: var(--md-on-surface) !important;
+    font-weight: 600 !important;
+    background: transparent !important;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months option {
+    background: var(--md-surface-container) !important;
+    color: var(--md-on-surface) !important;
+}
+
+.flatpickr-months .flatpickr-prev-month,
+.flatpickr-months .flatpickr-next-month {
+    color: var(--md-on-surface-variant) !important;
+    fill: var(--md-on-surface-variant) !important;
+    border-radius: var(--radius-pill);
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+    top: 12px !important;
+}
+
+.flatpickr-months .flatpickr-prev-month:hover,
+.flatpickr-months .flatpickr-next-month:hover {
+    background: var(--md-surface-container-high) !important;
+    color: var(--md-on-surface) !important;
+    fill: var(--md-on-surface) !important;
+}
+
+.flatpickr-months .flatpickr-prev-month svg,
+.flatpickr-months .flatpickr-next-month svg {
+    fill: currentColor !important;
+    width: 12px;
+    height: 12px;
+}
+
+span.flatpickr-weekday {
+    background: transparent !important;
+    color: var(--md-on-surface-variant) !important;
+    font-size: 0.72rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+}
+
+.flatpickr-day {
+    color: var(--md-on-surface) !important;
+    border-radius: var(--radius-pill) !important;
+    border: 1px solid transparent !important;
+    font-size: 0.85rem !important;
+    font-weight: 500 !important;
+    font-variant-numeric: tabular-nums;
+    max-width: 36px !important;
+    height: 36px !important;
+    line-height: 34px !important;
+}
+
+.flatpickr-day:hover,
+.flatpickr-day:focus {
+    background: var(--md-surface-container-high) !important;
+    border-color: transparent !important;
+}
+
+.flatpickr-day.today {
+    border-color: var(--md-primary) !important;
+    font-weight: 700 !important;
+}
+
+.flatpickr-day.selected,
+.flatpickr-day.selected:hover,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange {
+    background: var(--md-primary) !important;
+    color: var(--md-on-primary) !important;
+    border-color: var(--md-primary) !important;
+    font-weight: 700 !important;
+}
+
+.flatpickr-day.prevMonthDay,
+.flatpickr-day.nextMonthDay,
+.flatpickr-day.flatpickr-disabled {
+    color: var(--md-on-surface-variant) !important;
+    opacity: 0.35;
+}
+
+/* Accesibilidad foco teclado */
+:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
+}

@@ -1,49 +1,175 @@
 <!DOCTYPE html>
-<html lang="es" xmlns:th="http://www.thymeleaf.org" class="dark">
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Inicia sesión en Lamna, tu plataforma de finanzas personales y en pareja con asesoría inteligente.">
     <title>Lamna · Iniciar sesión</title>
+
+    <!-- Detección síncrona de tema sin FOUC -->
+    <script>
+        (function () {
+            var saved = null;
+            try { saved = localStorage.getItem('lamna_theme'); } catch (e) {}
+            var isDark = saved === 'dark'
+                || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.toggle('dark', isDark);
+        })();
+    </script>
+
+    <!-- Tipografía editorial e iconos Material Symbols Rounded -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0" rel="stylesheet">
+
+    <!-- Tailwind CSS mapeado a tokens semánticos M3 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
+                    },
                     colors: {
-                        surface: '#141218',
-                        'surface-container': '#211f26',
-                        primary: '#d0bcff',
-                        'on-primary': '#381e72',
-                        'on-surface': '#e6e0e9',
-                        'on-surface-variant': '#cac4d0'
+                        surface: 'var(--md-surface)',
+                        'surface-container': 'var(--md-surface-container)',
+                        'surface-container-high': 'var(--md-surface-container-high)',
+                        'surface-container-highest': 'var(--md-surface-container-highest)',
+                        primary: 'var(--md-primary)',
+                        'on-primary': 'var(--md-on-primary)',
+                        'primary-container': 'var(--md-primary-container)',
+                        'on-primary-container': 'var(--md-on-primary-container)',
+                        'accent-lime': 'var(--md-accent-lime)',
+                        'on-surface': 'var(--md-on-surface)',
+                        'on-surface-variant': 'var(--md-on-surface-variant)',
+                        'outline-variant': 'var(--md-outline-variant)'
                     }
                 }
             }
-        }
+        };
     </script>
+    <link rel="stylesheet" th:href="@{/css/lamna-theme.css}" href="/css/lamna-theme.css">
 </head>
-<body class="min-h-screen bg-surface text-on-surface flex items-center justify-center p-6">
-<main class="w-full max-w-sm bg-surface-container rounded-3xl p-10 text-center shadow-xl">
-    <div class="text-5xl mb-4">🦈</div>
-    <h1 class="text-3xl font-semibold tracking-tight">Lamna</h1>
-    <p class="mt-2 text-sm text-on-surface-variant">Tu asesor financiero personal y de pareja</p>
+<body class="min-h-screen bg-surface text-on-surface flex flex-col justify-between p-4 sm:p-6">
 
-    <div th:if="${param.error}"
-         class="mt-6 rounded-2xl bg-red-500/10 text-red-300 text-sm px-4 py-3">
-        No se pudo iniciar sesión. Inténtalo de nuevo.
-    </div>
+    <header class="mx-auto w-full max-w-5xl flex items-center justify-between pt-1">
+        <div class="flex items-center gap-2.5">
+            <span class="lamna-brand-mark h-9 w-9" aria-hidden="true">
+                <svg class="h-5 w-5" viewBox="0 0 32 32" fill="none">
+                    <path d="M6 24.5C8.4 15.6 14.3 8.8 23.4 6.5C20.9 12.2 20.7 17.7 24.5 24.5H6Z" fill="currentColor"/>
+                </svg>
+            </span>
+            <span class="text-base font-bold tracking-tight">Lamna</span>
+        </div>
 
-    <a href="/oauth2/authorization/google"
-       class="mt-8 inline-flex w-full items-center justify-center gap-3 rounded-full bg-primary text-on-primary font-medium px-6 py-3 transition hover:brightness-110">
-        <svg class="h-5 w-5" viewBox="0 0 48 48" aria-hidden="true">
-            <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/>
-            <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/>
-            <path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/>
-            <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/>
-        </svg>
-        Entrar con Google
-    </a>
-</main>
+        <button id="btn-toggle-tema" type="button" class="btn-icon-pill" aria-label="Cambiar tema">
+            <span id="icono-tema" class="material-symbols-rounded icon-sm">dark_mode</span>
+        </button>
+    </header>
+
+    <main class="mx-auto w-full max-w-md my-8">
+        <section class="m3-card p-8 sm:p-10">
+            <div class="flex flex-col items-start">
+                <span class="lamna-brand-mark h-12 w-12 mb-6" aria-hidden="true">
+                    <svg class="h-6 w-6" viewBox="0 0 32 32" fill="none">
+                        <path d="M6 24.5C8.4 15.6 14.3 8.8 23.4 6.5C20.9 12.2 20.7 17.7 24.5 24.5H6Z" fill="currentColor"/>
+                    </svg>
+                </span>
+
+                <h1 class="text-3xl font-bold tracking-tight text-on-surface">
+                    Claridad para tus finanzas
+                </h1>
+                <p class="mt-2.5 text-sm leading-relaxed text-on-surface-variant">
+                    Controla cuentas individuales y conjuntas, analiza tu ritmo de gasto y consulta a tu asesor financiero en un único espacio.
+                </p>
+            </div>
+
+            <div th:if="${param.error}"
+                 role="alert"
+                 class="mt-6 flex items-center gap-2.5 rounded-full px-4 py-3 text-sm font-medium"
+                 style="background-color: var(--md-negative-container); color: var(--md-negative);">
+                <span class="material-symbols-rounded icon-sm">error</span>
+                <span>No se pudo iniciar sesión. Inténtalo de nuevo.</span>
+            </div>
+
+            <div class="mt-8 space-y-4">
+                <a href="/oauth2/authorization/google"
+                   class="btn-pill btn-pill-primary w-full px-6 py-3.5 text-sm">
+                    <svg class="h-5 w-5 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
+                        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/>
+                        <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/>
+                        <path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/>
+                        <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/>
+                    </svg>
+                    <span>Continuar con Google</span>
+                </a>
+            </div>
+
+            <div class="mt-8 pt-6 border-t border-outline-variant grid grid-cols-3 gap-2 text-center">
+                <div class="rounded-2xl bg-surface-container-high px-2 py-3">
+                    <span class="material-symbols-rounded icon-sm text-on-surface">account_balance_wallet</span>
+                    <p class="mt-1 text-[11px] font-medium text-on-surface-variant">Cuentas conjuntas</p>
+                </div>
+                <div class="rounded-2xl bg-surface-container-high px-2 py-3">
+                    <span class="material-symbols-rounded icon-sm text-on-surface">insights</span>
+                    <p class="mt-1 text-[11px] font-medium text-on-surface-variant">Pulso diario</p>
+                </div>
+                <div class="rounded-2xl bg-surface-container-high px-2 py-3">
+                    <span class="material-symbols-rounded icon-sm text-on-surface">auto_awesome</span>
+                    <p class="mt-1 text-[11px] font-medium text-on-surface-variant">Asesor IA</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="mx-auto w-full max-w-5xl text-center pb-2">
+        <p class="text-xs text-on-surface-variant">Acceso seguro mediante Google OAuth 2.0</p>
+    </footer>
+
+    <script>
+        (function () {
+            const btnTema = document.getElementById('btn-toggle-tema');
+            const iconoTema = document.getElementById('icono-tema');
+            const mediaDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+            function actualizarIcono() {
+                const esOscuro = document.documentElement.classList.contains('dark');
+                if (iconoTema) {
+                    iconoTema.textContent = esOscuro ? 'light_mode' : 'dark_mode';
+                }
+                if (btnTema) {
+                    btnTema.setAttribute('aria-label', esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+                    btnTema.setAttribute('title', esOscuro ? 'Modo claro' : 'Modo oscuro');
+                }
+            }
+
+            actualizarIcono();
+
+            if (btnTema) {
+                btnTema.addEventListener('click', function () {
+                    const siguienteOscuro = !document.documentElement.classList.contains('dark');
+                    document.documentElement.classList.toggle('dark', siguienteOscuro);
+                    try {
+                        localStorage.setItem('lamna_theme', siguienteOscuro ? 'dark' : 'light');
+                    } catch (_) {}
+                    actualizarIcono();
+                });
+            }
+
+            if (mediaDark && mediaDark.addEventListener) {
+                mediaDark.addEventListener('change', function (e) {
+                    let guardado = null;
+                    try { guardado = localStorage.getItem('lamna_theme'); } catch (_) {}
+                    if (!guardado) {
+                        document.documentElement.classList.toggle('dark', e.matches);
+                        actualizarIcono();
+                    }
+                });
+            }
+        })();
+    </script>
 </body>
 </html>

@@ -1,558 +1,677 @@
 <!DOCTYPE html>
-<html lang="es" xmlns:th="http://www.thymeleaf.org" class="dark">
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Panel financiero de Lamna: saldos, filtros por periodo, pulso de gasto, movimientos y asesor financiero IA.">
     <meta name="_csrf" th:content="${_csrf.token}" />
     <meta name="_csrf_header" th:content="${_csrf.headerName}" />
-    <title>Lamna · Dashboard</title>
+    <title>Lamna · Panel financiero</title>
+
+    <!-- Detección síncrona de tema sin FOUC -->
+    <script>
+        (function () {
+            var saved = null;
+            try { saved = localStorage.getItem('lamna_theme'); } catch (e) {}
+            var isDark = saved === 'dark'
+                || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.toggle('dark', isDark);
+        })();
+    </script>
+
+    <!-- Tipografía editorial e iconos Material Symbols Rounded -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0" rel="stylesheet">
+
+    <!-- Flatpickr base (sobrescrito por lamna-theme.css con tokens M3) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+
+    <!-- Tailwind CSS mapeado a tokens semánticos M3 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
+                    },
                     colors: {
-                        surface: '#141218',
-                        'surface-container': '#211f26',
-                        'surface-container-high': '#2b2930',
-                        primary: '#d0bcff',
-                        'on-primary': '#381e72',
-                        secondary: '#ccc2dc',
-                        'on-surface': '#e6e0e9',
-                        'on-surface-variant': '#cac4d0',
-                        outline: '#49454f'
+                        surface: 'var(--md-surface)',
+                        'surface-container': 'var(--md-surface-container)',
+                        'surface-container-high': 'var(--md-surface-container-high)',
+                        'surface-container-highest': 'var(--md-surface-container-highest)',
+                        primary: 'var(--md-primary)',
+                        'on-primary': 'var(--md-on-primary)',
+                        'primary-container': 'var(--md-primary-container)',
+                        'on-primary-container': 'var(--md-on-primary-container)',
+                        'accent-lime': 'var(--md-accent-lime)',
+                        'on-surface': 'var(--md-on-surface)',
+                        'on-surface-variant': 'var(--md-on-surface-variant)',
+                        'outline-variant': 'var(--md-outline-variant)'
                     }
                 }
             }
-        }
+        };
     </script>
+    <link rel="stylesheet" th:href="@{/css/lamna-theme.css}" href="/css/lamna-theme.css">
 </head>
 
-<body class="min-h-screen bg-surface text-on-surface">
+<body class="min-h-screen bg-surface text-on-surface"
+      th:with="catIcons=${ {'SUPERMERCADO':'shopping_cart','RESTAURANTES':'restaurant','HOGAR':'home','TRANSPORTE':'directions_car','OCIO':'confirmation_number','SALUD':'medical_services','SUSCRIPCIONES':'subscriptions','ROPA':'checkroom','NOMINA':'payments','AHORRO':'savings','OTROS':'category'} },
+               catLabels=${ {'SUPERMERCADO':'Supermercado','RESTAURANTES':'Restaurantes','HOGAR':'Hogar','TRANSPORTE':'Transporte','OCIO':'Ocio','SALUD':'Salud','SUSCRIPCIONES':'Suscripciones','ROPA':'Ropa','NOMINA':'Nómina','AHORRO':'Ahorro','OTROS':'Otros'} }">
 
-    <!-- Barra superior -->
-    <header class="sticky top-0 z-10 bg-surface/90 backdrop-blur">
-        <div class="mx-auto max-w-6xl flex items-center justify-between px-6 py-4">
-            <div class="flex items-center gap-3">
-                <span class="text-2xl">🦈</span>
-                <span class="text-xl font-semibold tracking-tight">Lamna</span>
-            </div>
-            <div class="flex items-center gap-4">
-                <div class="hidden sm:block text-right">
-                    <p class="text-sm font-medium" th:text="${usuarioNombre}">Usuario</p>
-                    <p class="text-xs text-on-surface-variant" th:text="${usuarioEmail}">email</p>
+    <!-- Datos flash para el sistema de Toasts flotantes -->
+    <div id="flash-data" class="hidden"
+         th:attr="data-mensaje=${mensaje}, data-error=${error}"></div>
+
+    <!-- Contenedor de Toasts flotantes en píldora -->
+    <div id="toast-container" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Barra superior flotante en píldora (Top Pill Navigation) -->
+    <header class="sticky top-3 z-30 mx-auto max-w-7xl px-4 sm:px-6">
+        <nav class="top-pill-nav px-3 py-2.5 sm:px-4" aria-label="Navegación principal y filtros de periodo">
+            <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+
+                <!-- Fila superior en móvil / Izquierda y Derecha agrupadas con orden en desktop -->
+                <div class="flex items-center justify-between gap-2 lg:contents">
+
+                    <!-- Izquierda: Marca vectorial Lamna -->
+                    <a th:href="@{/dashboard}" href="/dashboard"
+                       class="inline-flex items-center gap-2.5 rounded-full pr-2 focus-visible:outline-none lg:order-1">
+                        <span class="lamna-brand-mark h-9 w-9" aria-hidden="true">
+                            <svg class="h-5 w-5" viewBox="0 0 32 32" fill="none">
+                                <path d="M6 24.5C8.4 15.6 14.3 8.8 23.4 6.5C20.9 12.2 20.7 17.7 24.5 24.5H6Z" fill="currentColor"/>
+                            </svg>
+                        </span>
+                        <span class="text-base font-bold tracking-tight text-on-surface">Lamna</span>
+                    </a>
+
+                    <!-- Derecha: Tema, Asesor IA, Avatar y Salida -->
+                    <div class="flex items-center gap-2 lg:order-3">
+                        <button id="btn-toggle-tema" type="button" class="btn-icon-pill"
+                                aria-label="Cambiar tema">
+                            <span id="icono-tema" class="material-symbols-rounded icon-sm">dark_mode</span>
+                        </button>
+
+                        <button id="btn-asesor" type="button"
+                                class="btn-pill btn-pill-accent h-[38px] px-3 sm:px-4 text-xs sm:text-sm"
+                                aria-controls="panel-asesor" aria-expanded="false">
+                            <span class="material-symbols-rounded icon-sm">auto_awesome</span>
+                            <span class="hidden sm:inline">Asesor IA</span>
+                        </button>
+
+                        <div class="flex items-center gap-2 pl-1"
+                             th:title="${usuarioNombre + ' · ' + usuarioEmail}">
+                            <img th:if="${usuarioFoto != null and !#strings.isEmpty(usuarioFoto)}"
+                                 th:src="${usuarioFoto}" alt="Foto de perfil"
+                                 referrerpolicy="no-referrer"
+                                 class="h-9 w-9 rounded-full object-cover border border-outline-variant">
+                            <span th:if="${usuarioFoto == null or #strings.isEmpty(usuarioFoto)}"
+                                  class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface-container-high text-xs font-bold text-on-surface uppercase"
+                                  th:text="${usuarioNombre != null and !#strings.isEmpty(usuarioNombre) ? #strings.substring(usuarioNombre, 0, 1) : 'L'}">L</span>
+                        </div>
+
+                        <form th:action="@{/logout}" method="post" class="m-0">
+                            <button type="submit"
+                                    class="btn-pill btn-pill-tonal h-[38px] px-3 xl:px-4 text-xs font-semibold text-on-surface-variant hover:text-on-surface"
+                                    aria-label="Cerrar sesión" title="Cerrar sesión">
+                                <span class="material-symbols-rounded icon-sm">logout</span>
+                                <span class="hidden xl:inline">Salir</span>
+                            </button>
+                        </form>
+                    </div>
                 </div>
-                <img th:if="${usuarioFoto != null}" th:src="${usuarioFoto}" alt="Foto de perfil"
-                    referrerpolicy="no-referrer" class="h-10 w-10 rounded-full">
-                <form th:action="@{/logout}" method="post">
-                    <button type="submit"
-                        class="rounded-full bg-surface-container-high px-4 py-2 text-sm text-on-surface-variant hover:text-on-surface transition">
-                        Salir
-                    </button>
-                </form>
+
+                <!-- Centro: Segmented Control (Día | Semana | Mes) + Navegador de fecha Flatpickr -->
+                <div class="flex flex-wrap items-center justify-between gap-2 sm:justify-center lg:order-2">
+                    <div class="segmented-control" role="group" aria-label="Periodo">
+                        <button type="button" class="segmented-btn" data-periodo="DIA" aria-pressed="false">Día</button>
+                        <button type="button" class="segmented-btn" data-periodo="SEMANA" aria-pressed="false">Semana</button>
+                        <button type="button" class="segmented-btn is-active" data-periodo="MES" aria-pressed="true">Mes</button>
+                    </div>
+
+                    <div class="inline-flex items-center gap-1 rounded-full bg-surface-container-high p-1">
+                        <button id="btn-fecha-anterior" type="button"
+                                class="inline-flex h-7 w-7 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition"
+                                aria-label="Periodo anterior" title="Periodo anterior">
+                            <span class="material-symbols-rounded icon-sm">chevron_left</span>
+                        </button>
+
+                        <div class="relative inline-flex items-center">
+                            <input id="input-fecha-picker" type="text" readonly tabindex="-1"
+                                   class="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+                                   aria-hidden="true">
+                            <button id="btn-fecha-selector" type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition tabular-nums"
+                                    aria-label="Seleccionar fecha de referencia">
+                                <span class="material-symbols-rounded icon-sm text-on-surface-variant">calendar_today</span>
+                                <span id="label-fecha-activa">Este mes</span>
+                            </button>
+                        </div>
+
+                        <button id="btn-fecha-siguiente" type="button"
+                                class="inline-flex h-7 w-7 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition"
+                                aria-label="Periodo siguiente" title="Periodo siguiente">
+                            <span class="material-symbols-rounded icon-sm">chevron_right</span>
+                        </button>
+                    </div>
+                </div>
+
             </div>
-        </div>
+        </nav>
     </header>
 
-    <main class="mx-auto max-w-6xl px-6 pb-28 space-y-8">
+    <!-- Bento Grid Modular (12 columnas en escritorio, stack fluido en móvil) -->
+    <main id="dashboard-bento" class="mx-auto max-w-7xl px-4 sm:px-6 pt-6 pb-16">
+        <div class="grid grid-cols-12 gap-4 sm:gap-5">
 
-        <!-- Mensajes flash -->
-        <div th:if="${mensaje}" class="rounded-2xl bg-emerald-500/10 text-emerald-300 text-sm px-5 py-3"
-            th:text="${mensaje}"></div>
-        <div th:if="${error}" class="rounded-2xl bg-red-500/10 text-red-300 text-sm px-5 py-3" th:text="${error}"></div>
-
-        <!-- Resumen -->
-        <section class="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-                <p class="text-sm text-on-surface-variant">Saldo total</p>
-                <p class="text-5xl font-semibold tracking-tight mt-1">
-                    <span th:text="${#numbers.formatDecimal(saldoTotal, 1, 'POINT', 2, 'COMMA')}">0,00</span>
-                    <span class="text-3xl text-on-surface-variant">€</span>
-                </p>
-            </div>
-            <div class="flex gap-3">
-                <button type="button" onclick="document.getElementById('modal-cuenta').showModal()"
-                    class="rounded-full bg-primary text-on-primary font-medium px-6 py-3 transition hover:brightness-110">
-                    + Nueva cuenta
-                </button>
-                <button id="btn-abrir-modal-transaccion" type="button" onclick="document.getElementById('modal-transaccion').showModal()"
-                    th:disabled="${#lists.isEmpty(cuentas)}"
-                    class="rounded-full bg-surface-container-high text-on-surface font-medium px-6 py-3 transition hover:brightness-125 disabled:opacity-40 disabled:cursor-not-allowed">
-                    + Nueva transacción
-                </button>
-            </div>
-        </section>
-
-        <!-- Cuentas -->
-        <section>
-            <h2 class="text-lg font-medium mb-4">Mis cuentas</h2>
-            <div th:if="${#lists.isEmpty(cuentas)}"
-                class="rounded-3xl bg-surface-container px-6 py-10 text-center text-on-surface-variant">
-                Aún no tienes cuentas. Crea la primera para empezar.
-            </div>
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <article th:each="c : ${cuentas}" class="rounded-3xl bg-surface-container p-6">
-                    <div class="flex items-start justify-between">
-                        <h3 class="font-medium" th:text="${c.nombre}">Cuenta</h3>
-                        <span class="rounded-full bg-primary/15 text-primary text-xs px-3 py-1"
-                            th:text="${c.tipo}">TIPO</span>
+            <!-- 1. Widget Hero: Balance del Periodo (7 cols) -->
+            <section class="col-span-12 lg:col-span-7 m3-card p-6 sm:p-7 flex flex-col justify-between">
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                            Saldo total disponible
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="hero-filtro-cuenta-badge"
+                                  class="hidden inline-flex items-center gap-1 rounded-full bg-primary-container px-3 py-1 text-xs font-semibold text-on-primary-container">
+                                <span class="material-symbols-rounded icon-sm">account_balance_wallet</span>
+                                <span id="hero-filtro-cuenta-nombre">Cuenta</span>
+                            </span>
+                            <span id="hero-periodo-rango"
+                                  class="inline-flex items-center rounded-full bg-surface-container-high px-3 py-1 text-xs font-medium text-on-surface-variant tabular-nums">
+                                Periodo actual
+                            </span>
+                        </div>
                     </div>
-                    <p class="mt-6 text-3xl font-semibold tracking-tight">
-                        <span th:text="${#numbers.formatDecimal(c.saldo, 1, 'POINT', 2, 'COMMA')}">0,00</span>
-                        <span class="text-xl text-on-surface-variant">€</span>
-                    </p>
-                </article>
-            </div>
-        </section>
 
-        <!-- Últimas transacciones -->
-        <section>
-            <h2 class="text-lg font-medium mb-4">Últimas transacciones</h2>
-            <div class="rounded-3xl bg-surface-container overflow-hidden">
-                <div th:if="${#lists.isEmpty(transacciones)}" class="px-6 py-10 text-center text-on-surface-variant">
-                    Todavía no hay movimientos registrados.
+                    <h1 class="mt-2.5 text-4xl sm:text-5xl font-bold tracking-tight text-on-surface tabular-nums">
+                        <span id="kpi-saldo-total"
+                              th:attr="data-valor=${saldoTotal}"
+                              th:text="${#numbers.formatDecimal(saldoTotal, 1, 'POINT', 2, 'COMMA') + ' €'}">0,00 €</span>
+                    </h1>
                 </div>
-                <table th:unless="${#lists.isEmpty(transacciones)}" class="w-full text-sm">
-                    <thead class="text-left text-on-surface-variant">
-                        <tr>
-                            <th class="px-6 py-4 font-medium">Concepto</th>
-                            <th class="px-6 py-4 font-medium hidden sm:table-cell">Cuenta</th>
-                            <th class="px-6 py-4 font-medium hidden md:table-cell">Categoría</th>
-                            <th class="px-6 py-4 font-medium hidden md:table-cell">Fecha</th>
-                            <th class="px-6 py-4 font-medium text-right">Importe</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-outline/40">
-                        <tr th:each="t : ${transacciones}" class="hover:bg-surface-container-high/60 transition">
-                            <td class="px-6 py-4" th:text="${t.concepto}">Concepto</td>
-                            <td class="px-6 py-4 hidden sm:table-cell text-on-surface-variant"
-                                th:text="${t.cuentaNombre}">Cuenta</td>
-                            <td class="px-6 py-4 hidden md:table-cell">
-                                <span class="rounded-full bg-surface-container-high px-3 py-1 text-xs text-secondary"
-                                    th:text="${t.categoria}">OTROS</span>
-                            </td>
-                            <td class="px-6 py-4 hidden md:table-cell text-on-surface-variant"
-                                th:text="${#temporals.format(t.fecha, 'dd/MM/yyyy HH:mm')}">01/01/2026</td>
-                            <td class="px-6 py-4 text-right font-medium tabular-nums"
-                                th:classappend="${t.tipo.name() == 'INGRESO'} ? 'text-emerald-400' : 'text-red-400'">
-                                <span th:text="${t.tipo.name() == 'INGRESO' ? '+' : '−'}">+</span>
-                                <span th:text="${#numbers.formatDecimal(t.importe, 1, 'POINT', 2, 'COMMA')}">0,00</span>
-                                €
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-    </main>
 
-    <!-- Modal: nueva cuenta -->
-    <dialog id="modal-cuenta"
-        class="w-full max-w-md rounded-3xl bg-surface-container text-on-surface p-0 backdrop:bg-black/60">
-        <form th:action="@{/cuentas}" method="post" class="p-8 space-y-5">
-            <h3 class="text-xl font-semibold">Nueva cuenta</h3>
-            <label class="block text-sm text-on-surface-variant">Nombre
-                <input type="text" name="nombre" required maxlength="100"
-                    class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
-            </label>
-            <label class="block text-sm text-on-surface-variant">Tipo
-                <select name="tipo" required
-                    class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
-                    <option th:each="t : ${tiposCuenta}" th:value="${t}" th:text="${t}">PERSONAL</option>
-                </select>
-            </label>
-            <label class="block text-sm text-on-surface-variant">Saldo inicial (€)
-                <input type="number" name="saldo" step="0.01" min="0" value="0" required
-                    class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
-            </label>
-            <div class="flex justify-end gap-3 pt-2">
-                <button type="button" onclick="this.closest('dialog').close()"
-                    class="rounded-full px-5 py-2.5 text-sm text-on-surface-variant hover:text-on-surface">Cancelar</button>
-                <button type="submit"
-                    class="rounded-full bg-primary text-on-primary font-medium px-6 py-2.5 hover:brightness-110">Crear</button>
-            </div>
-        </form>
-    </dialog>
+                <!-- 3 píldoras tonales del periodo activo -->
+                <div class="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="rounded-[20px] bg-surface-container-high px-4 py-3.5 skeleton-target">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-on-surface-variant">Ingresos</span>
+                            <span class="material-symbols-rounded icon-sm" style="color: var(--md-positive);">south_west</span>
+                        </div>
+                        <p id="kpi-ingresos" class="mt-1.5 text-lg sm:text-xl font-bold tabular-nums" style="color: var(--md-positive);">
+                            0,00 €
+                        </p>
+                    </div>
 
-    <!-- Modal: nueva transacción -->
-    <dialog id="modal-transaccion"
-        class="w-full max-w-md rounded-3xl bg-surface-container text-on-surface p-0 backdrop:bg-black/60">
-        <form th:action="@{/transacciones}" method="post" class="p-8 space-y-5">
-            <h3 class="text-xl font-semibold">Nueva transacción</h3>
-            <label class="block text-sm text-on-surface-variant">Cuenta
-                <select name="cuentaId" required
-                    class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
-                    <option th:each="c : ${cuentas}" th:value="${c.id}" th:text="${c.nombre}">Cuenta</option>
-                </select>
-            </label>
-            <label class="block text-sm text-on-surface-variant">Concepto
-                <input type="text" name="concepto" required maxlength="255"
-                    class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
-            </label>
-            <div class="grid grid-cols-2 gap-4">
-                <label class="block text-sm text-on-surface-variant">Tipo
-                    <select name="tipo" required
-                        class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
-                        <option th:each="t : ${tiposTransaccion}" th:value="${t}" th:text="${t}">GASTO</option>
-                    </select>
-                </label>
-                <label class="block text-sm text-on-surface-variant">Importe (€)
-                    <input type="number" name="importe" step="0.01" min="0.01" required
-                        class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
-                </label>
-            </div>
-            <div>
-                <div class="flex items-center justify-between gap-2">
-                    <label for="transaccion-categoria" class="text-sm text-on-surface-variant">Categoría</label>
-                    <button id="btn-sugerir-categoria" type="button"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-primary transition hover:bg-primary/25 disabled:opacity-50 disabled:cursor-not-allowed">
-                        ✨ Sugerir con IA
+                    <div class="rounded-[20px] bg-surface-container-high px-4 py-3.5 skeleton-target">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-on-surface-variant">Gastos</span>
+                            <span class="material-symbols-rounded icon-sm" style="color: var(--md-negative);">north_east</span>
+                        </div>
+                        <p id="kpi-gastos" class="mt-1.5 text-lg sm:text-xl font-bold tabular-nums" style="color: var(--md-negative);">
+                            0,00 €
+                        </p>
+                    </div>
+
+                    <div class="rounded-[20px] bg-surface-container-high px-4 py-3.5 skeleton-target">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-on-surface-variant">Balance neto</span>
+                            <span class="material-symbols-rounded icon-sm text-on-surface-variant">equalizer</span>
+                        </div>
+                        <p id="kpi-balance-neto" class="mt-1.5 text-lg sm:text-xl font-bold tabular-nums text-on-surface">
+                            0,00 €
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Widget Acciones Rápidas (5 cols) -->
+            <section class="col-span-12 lg:col-span-5 m3-card-primary p-6 sm:p-7 flex flex-col justify-between gap-6">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider opacity-75">
+                        Registro rápido
+                    </p>
+                    <h2 class="mt-1.5 text-2xl font-bold tracking-tight">
+                        Acciones en dos toques
+                    </h2>
+                    <p class="mt-1 text-sm opacity-80">
+                        Añade un gasto o ingreso al instante con sugerencia automática de categoría.
+                    </p>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button id="btn-nuevo-gasto" type="button"
+                                data-abrir-transaccion="GASTO"
+                                th:disabled="${#lists.isEmpty(cuentas)}"
+                                class="btn-pill btn-pill-primary py-3.5 px-4 text-sm">
+                            <span class="material-symbols-rounded icon-sm">remove</span>
+                            <span>Nuevo gasto</span>
+                        </button>
+
+                        <button id="btn-nuevo-ingreso" type="button"
+                                data-abrir-transaccion="INGRESO"
+                                th:disabled="${#lists.isEmpty(cuentas)}"
+                                class="btn-pill py-3.5 px-4 text-sm bg-surface-container text-on-surface hover:bg-surface-container-high">
+                            <span class="material-symbols-rounded icon-sm">add</span>
+                            <span>Nuevo ingreso</span>
+                        </button>
+                    </div>
+
+                    <button id="btn-nueva-cuenta" type="button"
+                            class="btn-pill w-full py-3 px-4 text-sm bg-surface-container/70 text-on-surface hover:bg-surface-container">
+                        <span class="material-symbols-rounded icon-sm">account_balance</span>
+                        <span>Nueva cuenta</span>
                     </button>
                 </div>
-                <select id="transaccion-categoria" name="categoria"
-                    class="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3 text-on-surface outline-none focus:ring-2 focus:ring-primary">
-                    <option th:each="cat : ${categorias}" th:value="${cat}" th:text="${cat}"
-                        th:selected="${cat.name() == 'OTROS'}">OTROS</option>
-                </select>
-                <div id="ia-categoria-feedback"
-                    class="hidden mt-2 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed"></div>
+            </section>
+
+            <!-- 3. Widget Carrusel / Stack de Cuentas (5 cols) -->
+            <section class="col-span-12 lg:col-span-5 m3-card p-6 flex flex-col">
+                <div class="flex items-center justify-between gap-2 mb-4">
+                    <h2 class="text-base font-bold tracking-tight text-on-surface">Mis cuentas</h2>
+                    <span id="cuentas-filtro-estado"
+                          class="rounded-full bg-surface-container-high px-3 py-1 text-xs font-medium text-on-surface-variant">
+                        Pulsa para filtrar
+                    </span>
+                </div>
+
+                <div th:if="${#lists.isEmpty(cuentas)}"
+                     class="flex flex-1 flex-col items-center justify-center rounded-[20px] bg-surface-container-high px-6 py-10 text-center">
+                    <span class="material-symbols-rounded icon-lg text-on-surface-variant">account_balance_wallet</span>
+                    <p class="mt-2.5 text-sm font-medium text-on-surface">Aún no tienes cuentas</p>
+                    <p class="mt-1 text-xs text-on-surface-variant">Crea tu primera cuenta personal o conjunta para empezar.</p>
+                </div>
+
+                <div th:unless="${#lists.isEmpty(cuentas)}"
+                     id="lista-cuentas"
+                     class="flex gap-3 overflow-x-auto snap-x no-scrollbar pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+                    <button th:each="c : ${cuentas}"
+                            type="button"
+                            class="account-wallet-card snap-start min-w-[230px] lg:min-w-0"
+                            th:attr="data-cuenta-id=${c.id}, data-cuenta-nombre=${c.nombre}"
+                            aria-pressed="false">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="account-icon-wrap inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface">
+                                    <span class="material-symbols-rounded icon-sm"
+                                          th:text="${c.tipo.name() == 'CONJUNTA' ? 'group' : 'person'}">person</span>
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-semibold" th:text="${c.nombre}">Cuenta</p>
+                                    <p class="account-meta text-xs text-on-surface-variant" th:text="${c.tipo}">PERSONAL</p>
+                                </div>
+                            </div>
+                            <p class="text-base font-bold tracking-tight tabular-nums shrink-0">
+                                <span th:text="${#numbers.formatDecimal(c.saldo, 1, 'POINT', 2, 'COMMA')}">0,00</span> €
+                            </p>
+                        </div>
+                    </button>
+                </div>
+            </section>
+
+            <!-- 4. Widget Pulso de Gasto + Slot Gráfico (7 cols) -->
+            <section class="col-span-12 lg:col-span-7 m3-card p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold tracking-tight text-on-surface">Pulso de gasto</h2>
+                            <p class="mt-0.5 text-xs text-on-surface-variant">Distribución proporcional por categoría en el periodo</p>
+                        </div>
+
+                        <div id="pulso-lider"
+                             class="inline-flex items-center gap-2 rounded-full bg-surface-container-high px-3.5 py-1.5 text-xs font-medium text-on-surface-variant skeleton-target">
+                            <span class="material-symbols-rounded icon-sm">donut_large</span>
+                            <span>Sin gastos en este periodo</span>
+                        </div>
+                    </div>
+
+                    <!-- Barra segmentada horizontal proporcional -->
+                    <div class="mt-5 skeleton-target">
+                        <div id="pulso-barra" class="pulse-bar-track" role="group" aria-label="Distribución proporcional de gastos"></div>
+                    </div>
+
+                    <!-- Leyenda interactiva clicable -->
+                    <div id="pulso-leyenda" class="mt-4 flex flex-wrap gap-2 skeleton-target"></div>
+                </div>
+
+                <!-- Slot reservado para gráficos interactivos de Fase 11 -->
+                <div id="charts-slot"
+                     class="mt-6 pt-5 border-t border-outline-variant"
+                     data-fase="11">
+                    <div class="flex items-center justify-between gap-3 rounded-[20px] bg-surface-container-high/70 px-4 py-3.5">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
+                                <span class="material-symbols-rounded icon-sm">show_chart</span>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-semibold text-on-surface">Evolución temporal y comparativa</p>
+                                <p class="text-xs text-on-surface-variant truncate">Espacio preparado para la visualización gráfica de la Fase 11.</p>
+                            </div>
+                        </div>
+                        <span class="rounded-full bg-surface-container px-2.5 py-1 text-[11px] font-semibold text-on-surface-variant shrink-0">
+                            Próximamente
+                        </span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. Feed de Movimientos Filtrables (12 cols) -->
+            <section class="col-span-12 m3-card p-6">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <h2 class="text-base font-bold tracking-tight text-on-surface">Movimientos</h2>
+                        <span id="feed-contador"
+                              class="rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant tabular-nums"
+                              th:text="${#lists.size(transacciones) + (#lists.size(transacciones) == 1 ? ' movimiento' : ' movimientos')}">
+                            0 movimientos
+                        </span>
+                    </div>
+
+                    <button id="btn-limpiar-filtros" type="button"
+                            class="hidden btn-pill btn-pill-accent px-3.5 py-1.5 text-xs">
+                        <span class="material-symbols-rounded icon-sm">filter_list_off</span>
+                        <span>Limpiar filtros</span>
+                    </button>
+                </div>
+
+                <!-- Barra de chips de filtro en píldora -->
+                <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div class="segmented-control self-start shrink-0" role="group" aria-label="Filtrar por tipo de movimiento">
+                        <button type="button" class="segmented-btn is-active" data-filtro-tipo="" aria-pressed="true">Todos</button>
+                        <button type="button" class="segmented-btn" data-filtro-tipo="GASTO" aria-pressed="false">Gastos</button>
+                        <button type="button" class="segmented-btn" data-filtro-tipo="INGRESO" aria-pressed="false">Ingresos</button>
+                    </div>
+
+                    <div id="filtro-categorias"
+                         class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5"
+                         role="group" aria-label="Filtrar por categoría">
+                        <button th:each="cat : ${categorias}"
+                                type="button"
+                                class="m3-chip"
+                                th:attr="data-filtro-categoria=${cat.name()}"
+                                aria-pressed="false">
+                            <span class="material-symbols-rounded icon-sm"
+                                  th:text="${catIcons[cat.name()] ?: 'category'}">category</span>
+                            <span th:text="${catLabels[cat.name()] ?: cat.name()}">Categoría</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista animada de movimientos (@formkit/auto-animate) -->
+                <div id="lista-transacciones" class="mt-4 space-y-1 skeleton-target">
+                    <article th:each="t : ${transacciones}"
+                             class="tx-row"
+                             th:attr="data-tx-id=${t.id}">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-on-surface">
+                                <span class="material-symbols-rounded icon-sm"
+                                      th:text="${catIcons[t.categoria.name()] ?: 'category'}">category</span>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-semibold text-on-surface" th:text="${t.concepto}">Concepto</p>
+                                <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-on-surface-variant">
+                                    <span th:text="${t.cuentaNombre}">Cuenta</span>
+                                    <span aria-hidden="true">·</span>
+                                    <span class="tabular-nums" th:text="${#temporals.format(t.fecha, 'dd/MM/yyyy HH:mm')}">01/01/2026</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="hidden md:inline-flex items-center rounded-full bg-surface-container-high px-3 py-1 text-xs font-medium text-on-surface-variant"
+                                  th:text="${catLabels[t.categoria.name()] ?: t.categoria.name()}">Otros</span>
+                            <p class="text-sm sm:text-base font-bold tabular-nums"
+                               th:style="${t.tipo.name() == 'INGRESO' ? 'color: var(--md-positive);' : 'color: var(--md-negative);'}">
+                                <span th:text="${t.tipo.name() == 'INGRESO' ? '+' : '−'}">+</span><span th:text="${#numbers.formatDecimal(t.importe, 1, 'POINT', 2, 'COMMA')}">0,00</span> €
+                            </p>
+                        </div>
+                    </article>
+                </div>
+
+                <!-- Estado vacío limpio -->
+                <div id="feed-vacio"
+                     th:classappend="${#lists.isEmpty(transacciones)} ? '' : 'hidden'"
+                     class="py-12 text-center">
+                    <span class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant">
+                        <span class="material-symbols-rounded icon-lg">receipt_long</span>
+                    </span>
+                    <p class="mt-3 text-sm font-semibold text-on-surface">No hay movimientos en este rango</p>
+                    <p id="feed-vacio-subtitulo" class="mt-1 text-xs text-on-surface-variant">
+                        Prueba a cambiar el periodo o limpia los filtros activos.
+                    </p>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Modal: Nueva cuenta (Bottom Sheet en móvil) -->
+    <dialog id="modal-cuenta" class="lamna-dialog" aria-labelledby="modal-cuenta-titulo">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <form th:action="@{/cuentas}" method="post" class="flex flex-col overflow-y-auto p-6 sm:p-7 space-y-5">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <h3 id="modal-cuenta-titulo" class="text-xl font-bold tracking-tight text-on-surface">Nueva cuenta</h3>
+                    <p class="mt-0.5 text-xs text-on-surface-variant">Personal o compartida en pareja</p>
+                </div>
+                <button type="button" data-close-dialog class="btn-icon-pill" aria-label="Cerrar modal">
+                    <span class="material-symbols-rounded icon-sm">close</span>
+                </button>
             </div>
-            <div class="flex justify-end gap-3 pt-2">
-                <button type="button" onclick="this.closest('dialog').close()"
-                    class="rounded-full px-5 py-2.5 text-sm text-on-surface-variant hover:text-on-surface">Cancelar</button>
+
+            <div class="space-y-4">
+                <label class="block text-xs font-semibold text-on-surface-variant">
+                    Nombre de la cuenta
+                    <input type="text" name="nombre" required maxlength="100"
+                           placeholder="Ej. Cuenta nómina o Gastos casa"
+                           class="m3-input mt-1.5">
+                </label>
+
+                <label class="block text-xs font-semibold text-on-surface-variant">
+                    Tipo de cuenta
+                    <select name="tipo" required class="m3-select mt-1.5">
+                        <option th:each="t : ${tiposCuenta}" th:value="${t}" th:text="${t}">PERSONAL</option>
+                    </select>
+                </label>
+
+                <label class="block text-xs font-semibold text-on-surface-variant">
+                    Saldo inicial (€)
+                    <input type="number" name="saldo" step="0.01" min="0" value="0" required
+                           class="m3-input mt-1.5 tabular-nums">
+                </label>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" data-close-dialog
+                        class="btn-pill btn-pill-ghost px-5 py-2.5 text-sm">
+                    Cancelar
+                </button>
                 <button type="submit"
-                    class="rounded-full bg-primary text-on-primary font-medium px-6 py-2.5 hover:brightness-110">Registrar</button>
+                        class="btn-pill btn-pill-primary px-6 py-2.5 text-sm">
+                    Crear cuenta
+                </button>
             </div>
         </form>
     </dialog>
 
-    <!-- Asesor Financiero IA: Botón flotante + Panel lateral (Offcanvas) -->
-    <button id="btn-asesor" type="button"
-        onclick="document.getElementById('panel-asesor').classList.remove('translate-x-full'); document.getElementById('chat-overlay').classList.remove('hidden'); document.getElementById('chat-input').focus();"
-        class="fixed bottom-6 right-6 z-20 flex items-center gap-2 rounded-full bg-primary text-on-primary font-medium px-6 py-4 shadow-xl transition hover:brightness-110">
-        ✨ Asesor Financiero IA
-    </button>
-
-    <div id="chat-overlay"
-        onclick="document.getElementById('panel-asesor').classList.add('translate-x-full'); this.classList.add('hidden');"
-        class="hidden fixed inset-0 z-30 bg-black/60 backdrop-blur-xs"></div>
-
-    <aside id="panel-asesor" aria-label="Asesor Financiero IA"
-        class="fixed inset-y-0 right-0 z-40 flex w-full sm:w-[28rem] translate-x-full flex-col bg-surface-container shadow-2xl transition-transform duration-300">
-        <!-- Cabecera del Panel -->
-        <header class="flex items-center justify-between border-b border-outline/40 px-6 py-4">
-            <div class="flex items-center gap-3">
-                <span class="text-2xl">✨</span>
+    <!-- Modal: Nueva transacción (Bottom Sheet en móvil + Chips de categoría + IA) -->
+    <dialog id="modal-transaccion" class="lamna-dialog" aria-labelledby="modal-transaccion-titulo">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <form id="form-transaccion" th:action="@{/transacciones}" method="post" class="flex flex-col overflow-y-auto p-6 sm:p-7 space-y-5">
+            <div class="flex items-center justify-between gap-3">
                 <div>
-                    <h3 class="font-semibold text-on-surface">Lamna AI</h3>
-                    <p class="text-xs text-on-surface-variant">Asesor Financiero Personal y de Pareja</p>
+                    <h3 id="modal-transaccion-titulo" class="text-xl font-bold tracking-tight text-on-surface">Nueva transacción</h3>
+                    <p class="mt-0.5 text-xs text-on-surface-variant">Registra un movimiento y clasifícalo al instante</p>
+                </div>
+                <button type="button" data-close-dialog class="btn-icon-pill" aria-label="Cerrar modal">
+                    <span class="material-symbols-rounded icon-sm">close</span>
+                </button>
+            </div>
+
+            <!-- Selector tipo GASTO / INGRESO sincronizado con input hidden -->
+            <div>
+                <input type="hidden" id="transaccion-tipo" name="tipo" value="GASTO">
+                <div class="segmented-control w-full grid grid-cols-2" role="group" aria-label="Tipo de transacción">
+                    <button th:each="t : ${tiposTransaccion}"
+                            type="button"
+                            class="segmented-btn py-2.5"
+                            th:classappend="${t.name() == 'GASTO'} ? ' is-active' : ''"
+                            th:attr="data-modal-tipo=${t.name()}, aria-pressed=${t.name() == 'GASTO'}"
+                            th:text="${t.name() == 'GASTO' ? 'Gasto' : 'Ingreso'}">Gasto</button>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
-                <button id="btn-limpiar-historial" type="button"
-                    class="rounded-full bg-surface-container-high px-4 py-2 text-xs font-medium text-on-surface-variant hover:text-on-surface transition">
-                    Limpiar Historial
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <label class="block text-xs font-semibold text-on-surface-variant">
+                    Cuenta
+                    <select id="transaccion-cuenta" name="cuentaId" required class="m3-select mt-1.5">
+                        <option th:each="c : ${cuentas}" th:value="${c.id}" th:text="${c.nombre}">Cuenta</option>
+                    </select>
+                </label>
+
+                <label class="block text-xs font-semibold text-on-surface-variant">
+                    Importe (€)
+                    <input type="number" id="transaccion-importe" name="importe" step="0.01" min="0.01" required
+                           placeholder="0,00"
+                           class="m3-input mt-1.5 tabular-nums">
+                </label>
+            </div>
+
+            <label class="block text-xs font-semibold text-on-surface-variant">
+                Concepto
+                <input type="text" id="transaccion-concepto" name="concepto" required maxlength="255"
+                       placeholder="Ej. Compra semanal Mercadona"
+                       class="m3-input mt-1.5">
+            </label>
+
+            <!-- Rejilla de chips interactivos para Categoría + Sugerir con IA -->
+            <div>
+                <input type="hidden" id="transaccion-categoria" name="categoria" value="OTROS">
+
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-on-surface-variant">Categoría</span>
+                    <button id="btn-sugerir-categoria" type="button"
+                            class="btn-pill btn-pill-accent px-3.5 py-1.5 text-xs">
+                        <span class="material-symbols-rounded icon-sm">auto_awesome</span>
+                        <span id="btn-sugerir-categoria-texto">Sugerir con IA</span>
+                    </button>
+                </div>
+
+                <div id="modal-categoria-chips"
+                     class="mt-2.5 flex flex-wrap gap-2"
+                     role="group" aria-label="Seleccionar categoría">
+                    <button th:each="cat : ${categorias}"
+                            type="button"
+                            class="m3-chip"
+                            th:classappend="${cat.name() == 'OTROS'} ? ' is-active' : ''"
+                            th:attr="data-modal-categoria=${cat.name()}, aria-pressed=${cat.name() == 'OTROS'}">
+                        <span class="material-symbols-rounded icon-sm"
+                              th:text="${catIcons[cat.name()] ?: 'category'}">category</span>
+                        <span th:text="${catLabels[cat.name()] ?: cat.name()}">Otros</span>
+                    </button>
+                </div>
+
+                <div id="ia-categoria-feedback"
+                     class="hidden mt-3 rounded-2xl px-4 py-3 text-xs leading-relaxed"></div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" data-close-dialog
+                        class="btn-pill btn-pill-ghost px-5 py-2.5 text-sm">
+                    Cancelar
                 </button>
-                <button id="btn-cerrar-asesor" type="button" aria-label="Cerrar panel"
-                    onclick="document.getElementById('panel-asesor').classList.add('translate-x-full'); document.getElementById('chat-overlay').classList.add('hidden');"
-                    class="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition">
-                    ✕
+                <button type="submit"
+                        class="btn-pill btn-pill-primary px-6 py-2.5 text-sm">
+                    Registrar movimiento
+                </button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Panel lateral del Asesor Financiero IA (Offcanvas sin onclick inline) -->
+    <div id="chat-overlay"
+         class="hidden fixed inset-0 z-40 transition-opacity"
+         style="background-color: var(--md-scrim); backdrop-filter: blur(4px);"></div>
+
+    <aside id="panel-asesor"
+           aria-label="Asesor Financiero IA"
+           class="fixed inset-y-0 right-0 z-50 flex w-full sm:w-[27rem] translate-x-full flex-col bg-surface-container border-l border-outline-variant transition-transform duration-300">
+
+        <!-- Cabecera del Panel -->
+        <header class="flex items-center justify-between gap-3 border-b border-outline-variant px-5 py-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
+                    <span class="material-symbols-rounded icon-sm icon-filled">auto_awesome</span>
+                </span>
+                <div class="min-w-0">
+                    <h3 class="text-sm font-bold text-on-surface">Lamna AI</h3>
+                    <p class="truncate text-xs text-on-surface-variant">Asesor financiero personal y de pareja</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-limpiar-historial" type="button"
+                        class="btn-pill btn-pill-tonal px-3 py-2 text-xs text-on-surface-variant hover:text-on-surface"
+                        title="Limpiar historial">
+                    <span class="material-symbols-rounded icon-sm">delete_sweep</span>
+                    <span class="hidden sm:inline">Limpiar</span>
+                </button>
+                <button id="btn-cerrar-asesor" type="button" class="btn-icon-pill"
+                        aria-label="Cerrar panel de asesor">
+                    <span class="material-symbols-rounded icon-sm">close</span>
                 </button>
             </div>
         </header>
 
         <!-- Historial de Mensajes -->
-        <div id="chat-history" class="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+        <div id="chat-history" class="flex-1 space-y-3.5 overflow-y-auto px-5 py-5">
             <div id="chat-placeholder"
-                class="rounded-2xl bg-surface-container-high/60 p-4 text-sm text-on-surface-variant">
-                Hola, soy <strong class="text-primary">Lamna AI</strong>. Pregúntame sobre ahorro, presupuesto, cuentas
-                conjuntas, categorización o inversión.
+                 class="rounded-[20px] bg-surface-container-high p-4 text-sm leading-relaxed text-on-surface-variant">
+                Hola, soy <strong class="font-semibold text-on-surface">Lamna AI</strong>. Pregúntame sobre ahorro, presupuesto, cuentas conjuntas, categorización o inversión.
             </div>
         </div>
 
-        <!-- Indicador de Pensando... -->
-        <div id="chat-thinking" class="hidden px-6 py-2 text-xs font-medium text-primary animate-pulse">
-            ✨ Lamna AI está pensando...
+        <!-- Indicador de Pensando -->
+        <div id="chat-thinking"
+             class="hidden px-5 py-2 text-xs font-semibold text-on-surface-variant flex items-center gap-2 animate-pulse">
+            <span class="material-symbols-rounded icon-sm">auto_awesome</span>
+            <span>Lamna AI está analizando tu consulta...</span>
         </div>
 
         <!-- Formulario del Chat -->
-        <form id="chat-form" class="border-t border-outline/40 p-4 space-y-3 bg-surface-container">
-            <div class="flex items-center justify-between gap-2">
-                <label for="chat-modo" class="text-xs text-on-surface-variant">Motor IA:</label>
-                <select id="chat-modo"
-                    class="flex-1 rounded-xl bg-surface-container-high px-3 py-2 text-xs font-medium text-on-surface outline-none focus:ring-2 focus:ring-primary">
+        <form id="chat-form" class="border-t border-outline-variant p-4 space-y-3 bg-surface-container">
+            <div class="flex items-center justify-between gap-2.5">
+                <label for="chat-modo" class="text-xs font-medium text-on-surface-variant shrink-0">Motor IA</label>
+                <select id="chat-modo" class="m3-select py-2 px-4 text-xs font-semibold">
                     <option value="CHAT_SIMPLE">Ollama Local</option>
                     <option value="ASESOR_FINANCIERO" selected>Gemini</option>
                 </select>
             </div>
+
             <div class="flex items-center gap-2">
                 <input type="text" id="chat-input" required maxlength="2000" autocomplete="off"
-                    placeholder="Escribe tu consulta financiera..."
-                    class="min-w-0 flex-1 rounded-full bg-surface-container-high px-5 py-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary disabled:opacity-50">
+                       placeholder="Escribe tu consulta financiera..."
+                       class="m3-input min-w-0 flex-1 py-3 text-sm disabled:opacity-50">
                 <button type="submit" id="chat-submit"
-                    class="rounded-full bg-primary px-6 py-3 text-sm font-medium text-on-primary transition hover:brightness-110 disabled:opacity-50">
-                    Enviar
+                        class="btn-pill btn-pill-primary h-11 w-11 shrink-0 p-0"
+                        aria-label="Enviar mensaje" title="Enviar">
+                    <span class="material-symbols-rounded icon-sm">send</span>
                 </button>
             </div>
         </form>
     </aside>
 
-    <script>
-            (function () {
-                const panelAsesor = document.getElementById('panel-asesor');
-                const chatOverlay = document.getElementById('chat-overlay');
-                const btnAsesor = document.getElementById('btn-asesor');
-                const btnCerrar = document.getElementById('btn-cerrar-asesor');
-                const btnLimpiar = document.getElementById('btn-limpiar-historial');
-                const chatHistory = document.getElementById('chat-history');
-                const chatThinking = document.getElementById('chat-thinking');
-                const chatForm = document.getElementById('chat-form');
-                const chatInput = document.getElementById('chat-input');
-                const chatSubmit = document.getElementById('chat-submit');
-                const chatModo = document.getElementById('chat-modo');
-
-                const STORAGE_KEY = 'lamna_conversation_id';
-                let currentConversationId = sessionStorage.getItem(STORAGE_KEY) || generarUUID();
-                sessionStorage.setItem(STORAGE_KEY, currentConversationId);
-                let activeEventSource = null;
-
-                function generarUUID() {
-                    return (window.crypto && crypto.randomUUID)
-                        ? crypto.randomUUID()
-                        : 'conv-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
-                }
-
-                function abrirPanel() {
-                    panelAsesor.classList.remove('translate-x-full');
-                    chatOverlay.classList.remove('hidden');
-                    chatInput.focus();
-                }
-
-                function cerrarPanel() {
-                    panelAsesor.classList.add('translate-x-full');
-                    chatOverlay.classList.add('hidden');
-                }
-
-                function escapeHtml(texto) {
-                    const div = document.createElement('div');
-                    div.textContent = texto;
-                    return div.innerHTML;
-                }
-
-                function setEstadoPensando(pensando) {
-                    chatInput.disabled = pensando;
-                    chatSubmit.disabled = pensando;
-                    chatModo.disabled = pensando;
-                    chatThinking.classList.toggle('hidden', !pensando);
-                    if (!pensando) {
-                        chatInput.focus();
-                    }
-                }
-
-                function scrollAlFinal() {
-                    chatHistory.scrollTop = chatHistory.scrollHeight;
-                }
-
-                btnAsesor.addEventListener('click', abrirPanel);
-                btnCerrar.addEventListener('click', cerrarPanel);
-                chatOverlay.addEventListener('click', cerrarPanel);
-
-                btnLimpiar.addEventListener('click', function () {
-                    if (activeEventSource) {
-                        activeEventSource.close();
-                        activeEventSource = null;
-                        setEstadoPensando(false);
-                    }
-                    const csrfToken = document.querySelector("meta[name='_csrf']").content;
-                    const csrfHeader = document.querySelector("meta[name='_csrf_header']").content;
-                    fetch('/api/chat/' + encodeURIComponent(currentConversationId), {
-                        method: 'DELETE',
-                        headers: {
-                            [csrfHeader]: csrfToken
-                        }
-                    })
-                        .finally(function () {
-                            chatHistory.innerHTML = '';
-                            currentConversationId = generarUUID();
-                            sessionStorage.setItem(STORAGE_KEY, currentConversationId);
-                        });
-                });
-
-                chatForm.addEventListener('submit', function (e) {
-                        e.preventDefault();
-                        const mensaje = chatInput.value.trim();
-                        if (!mensaje) {
-                            return;
-                        }
-
-                        const modo = chatModo.value;
-                        chatInput.value = '';
-                        setEstadoPensando(true);
-
-                        // Burbuja del usuario
-                        const userBubble = document.createElement('div');
-                        userBubble.className = 'ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-on-primary px-4 py-3 text-sm break-words';
-                        userBubble.textContent = mensaje;
-                        chatHistory.appendChild(userBubble);
-
-                        // Burbuja vacía para la respuesta de la IA
-                        const aiBubble = document.createElement('div');
-                        aiBubble.className = 'mr-auto max-w-[85%] rounded-2xl rounded-bl-sm bg-surface-container-high text-on-surface px-4 py-3 text-sm leading-relaxed break-words';
-                        chatHistory.appendChild(aiBubble);
-                        scrollAlFinal();
-
-                        const eventSource = new EventSource(
-                            '/api/chat/stream?mensaje=' + encodeURIComponent(mensaje)
-                            + '&modo=' + encodeURIComponent(modo)
-                            + '&conversationId=' + encodeURIComponent(currentConversationId)
-                        );
-                        activeEventSource = eventSource;
-                        let recibioFragmentos = false;
-
-                        eventSource.onmessage = (e) => {
-                            recibioFragmentos = true;
-                            aiBubble.innerHTML += escapeHtml(e.data);
-                            scrollAlFinal();
-                        };
-
-                        eventSource.onerror = (e) => {
-                            eventSource.close();
-                            activeEventSource = null;
-                            if (!recibioFragmentos && !aiBubble.innerHTML) {
-                                aiBubble.innerHTML = '<span class="text-red-300">No se pudo conectar con el modelo seleccionado. Si elegiste Gemini, asegúrate de tener activo el perfil <code>gemini</code> y configurada <code>GEMINI_API_KEY</code>.</span>';
-                            }
-                            setEstadoPensando(false);
-                            scrollAlFinal();
-                        };
-                    });
-
-                // Sugerencia de categoría IA en modal de transacciones
-                const modalTransaccion = document.getElementById('modal-transaccion');
-                const btnAbrirModalTransaccion = document.getElementById('btn-abrir-modal-transaccion');
-                const btnSugerirCategoria = document.getElementById('btn-sugerir-categoria');
-                const iaCategoriaFeedback = document.getElementById('ia-categoria-feedback');
-
-                if (modalTransaccion && btnSugerirCategoria && iaCategoriaFeedback) {
-                    const inputConcepto = modalTransaccion.querySelector("input[name='concepto']");
-                    const selectTipo = modalTransaccion.querySelector("select[name='tipo']");
-                    const selectCategoria = modalTransaccion.querySelector("select[name='categoria']");
-                    const TEXTO_BTN_SUGERIR = '✨ Sugerir con IA';
-                    const FEEDBACK_BASE_CLASS = 'mt-2 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed';
-                    let categoriaAbortController = null;
-
-                    function resetearFeedbackCategoria() {
-                        if (categoriaAbortController) {
-                            categoriaAbortController.abort();
-                            categoriaAbortController = null;
-                        }
-                        btnSugerirCategoria.disabled = false;
-                        btnSugerirCategoria.textContent = TEXTO_BTN_SUGERIR;
-                        iaCategoriaFeedback.className = 'hidden ' + FEEDBACK_BASE_CLASS;
-                        iaCategoriaFeedback.textContent = '';
-                    }
-
-                    function mostrarFeedbackExito(categoria, confianza, justificacion) {
-                        const pct = typeof confianza === 'number' && !Number.isNaN(confianza)
-                            ? Math.round(confianza * 100) + '%'
-                            : '';
-                        iaCategoriaFeedback.className = FEEDBACK_BASE_CLASS + ' bg-primary/10 text-on-surface border border-primary/25';
-                        iaCategoriaFeedback.innerHTML =
-                            '<div class="flex items-center justify-between gap-2 font-medium text-primary">'
-                            + '<span>✨ Sugerencia: ' + escapeHtml(categoria) + '</span>'
-                            + (pct ? '<span class="rounded-full bg-primary/20 px-2 py-0.5 text-[11px]">' + escapeHtml(pct) + ' confianza</span>' : '')
-                            + '</div>'
-                            + (justificacion ? '<p class="mt-1 text-on-surface-variant">' + escapeHtml(justificacion) + '</p>' : '');
-                    }
-
-                    function mostrarFeedbackAviso(mensaje) {
-                        iaCategoriaFeedback.className = FEEDBACK_BASE_CLASS + ' bg-surface-container-high text-on-surface-variant border border-outline/60';
-                        iaCategoriaFeedback.textContent = mensaje;
-                    }
-
-                    modalTransaccion.addEventListener('close', resetearFeedbackCategoria);
-                    if (btnAbrirModalTransaccion) {
-                        btnAbrirModalTransaccion.addEventListener('click', resetearFeedbackCategoria);
-                    }
-
-                    btnSugerirCategoria.addEventListener('click', async function () {
-                        const concepto = inputConcepto ? inputConcepto.value.trim() : '';
-                        if (!concepto) {
-                            mostrarFeedbackAviso('Escribe un concepto para sugerir la categoría automáticamente.');
-                            if (inputConcepto) {
-                                inputConcepto.focus();
-                            }
-                            return;
-                        }
-
-                        if (categoriaAbortController) {
-                            categoriaAbortController.abort();
-                        }
-
-                        const controller = new AbortController();
-                        categoriaAbortController = controller;
-                        btnSugerirCategoria.disabled = true;
-                        btnSugerirCategoria.textContent = '✨ Analizando...';
-                        iaCategoriaFeedback.className = 'hidden ' + FEEDBACK_BASE_CLASS;
-                        iaCategoriaFeedback.textContent = '';
-
-                        const params = new URLSearchParams({ concepto: concepto });
-                        if (selectTipo && selectTipo.value) {
-                            params.set('tipo', selectTipo.value);
-                        }
-
-                        try {
-                            const response = await fetch('/api/analisis/categorizar?' + params.toString(), {
-                                headers: { Accept: 'application/json' },
-                                signal: controller.signal
-                            });
-
-                            if (!response.ok) {
-                                let mensajeError = 'No se pudo sugerir una categoría automáticamente. Puedes seleccionarla manualmente.';
-                                try {
-                                    const errBody = await response.json();
-                                    if (errBody && errBody.message) {
-                                        mensajeError = errBody.message + ' Puedes elegir la categoría manualmente.';
-                                    }
-                                } catch (_) {
-                                    // Ignorar si el cuerpo no es JSON
-                                }
-                                mostrarFeedbackAviso(mensajeError);
-                                return;
-                            }
-
-                            const data = await response.json();
-                            if (data && data.categoria && selectCategoria) {
-                                const existeOpcion = Array.from(selectCategoria.options)
-                                    .some(opt => opt.value === data.categoria);
-                                if (existeOpcion) {
-                                    selectCategoria.value = data.categoria;
-                                }
-                            }
-
-                            if (data && data.categoria) {
-                                mostrarFeedbackExito(data.categoria, data.nivelConfianza, data.justificacion);
-                            } else {
-                                mostrarFeedbackAviso('No se recibió una categoría válida. Puedes seleccionarla manualmente.');
-                            }
-                        } catch (err) {
-                            if (err && err.name === 'AbortError') {
-                                return;
-                            }
-                            mostrarFeedbackAviso('No se pudo conectar con el servicio de categorización. Puedes seleccionar la categoría manualmente.');
-                        } finally {
-                            if (categoriaAbortController === controller) {
-                                categoriaAbortController = null;
-                                btnSugerirCategoria.disabled = false;
-                                btnSugerirCategoria.textContent = TEXTO_BTN_SUGERIR;
-                            }
-                        }
-                    });
-                }
-                })();
-    </script>
-
+    <!-- Librerías ligeras vía CDN (con fallback seguro en dashboard.js) -->
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/es.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/countup.js@2.8.0/dist/countUp.umd.js" defer></script>
+    <script th:src="@{/js/dashboard.js}" src="/js/dashboard.js" defer></script>
 </body>
 
 </html>
