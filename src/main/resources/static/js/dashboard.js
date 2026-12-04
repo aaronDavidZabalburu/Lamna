@@ -3,6 +3,7 @@
 // =========================================================================
 
 import { triggerDistortionWave } from './distortion-wave.js';
+import { initCharts, updateCharts, refreshChartsTheme, colorCategoria } from './charts.js';
 
 const CATEGORIAS_META = {
     SUPERMERCADO: { icon: 'shopping_cart', label: 'Supermercado' },
@@ -17,15 +18,6 @@ const CATEGORIAS_META = {
     AHORRO: { icon: 'savings', label: 'Ahorro' },
     OTROS: { icon: 'category', label: 'Otros' }
 };
-
-const PALETA_SEGMENTOS = [
-    'var(--cat-tone-1)',
-    'var(--cat-tone-2)',
-    'var(--cat-tone-3)',
-    'var(--cat-tone-4)',
-    'var(--cat-tone-5)',
-    'var(--cat-tone-6)'
-];
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const MESES_LARGOS = [
@@ -440,6 +432,7 @@ function inicializarTema() {
                 // Ignorar si localStorage no está disponible
             }
             sincronizarIconoTema();
+            refreshChartsTheme();
         });
     }
 
@@ -454,6 +447,7 @@ function inicializarTema() {
             if (!temaManual) {
                 document.documentElement.classList.toggle('dark', e.matches);
                 sincronizarIconoTema();
+                refreshChartsTheme();
             }
         });
     }
@@ -859,9 +853,9 @@ function renderizarPulsoGasto(gastosPorCategoria) {
 
     const topCategorias = gastosPorCategoria.slice(0, 6);
 
-    topCategorias.forEach((item, idx) => {
+    topCategorias.forEach((item) => {
         const meta = metaCategoria(item.categoria);
-        const color = PALETA_SEGMENTOS[idx % PALETA_SEGMENTOS.length];
+        const color = colorCategoria(item.categoria);
         const porcentaje = Math.max(0, Number(item.porcentaje) || 0);
         const pctTexto = porcentaje.toLocaleString('es-ES', {
             minimumFractionDigits: 0,
@@ -1131,6 +1125,7 @@ async function cargarResumenFinanciero() {
         transaccionesPeriodoActual = Array.isArray(resumen.transacciones) ? resumen.transacciones : [];
         actualizarKPIs(resumen);
         renderizarPulsoGasto(resumen.gastosPorCategoria);
+        updateCharts(resumen, estado.categoria);
         aplicarBusquedaYRenderizar();
     } catch (err) {
         if (err && err.name === 'AbortError') {
@@ -2053,6 +2048,9 @@ function iniciar() {
     sincronizarControlesFiltro(true);
     inicializarIndicadoresDeslizantes();
     inicializarMotion();
+    initCharts({
+        onCategoriaClick: (categoria) => alternarFiltroCategoria(categoria)
+    });
     animarSaldoTotalInicial();
     cargarResumenFinanciero();
 }

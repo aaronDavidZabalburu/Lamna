@@ -670,6 +670,93 @@ html.dark .btn-pill-danger {
     opacity: 0.25;
 }
 
+/* ==========================================================================
+   Sub-paneles de Gráficos Interactivos (Fase 11 · Chart.js)
+   ========================================================================== */
+.chart-subpanel {
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    padding: 12px;
+    background-color: var(--md-surface-container-high);
+    background-color: color-mix(in srgb, var(--md-surface-container-high) 50%, transparent);
+    border: 1px solid var(--md-outline-variant);
+    min-width: 0;
+}
+
+.chart-empty-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+    padding: 12px;
+    color: var(--md-on-surface-variant);
+    pointer-events: none;
+}
+
+.chart-empty-overlay.hidden {
+    display: none;
+}
+
+.chart-active-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-accent-soft);
+    color: var(--md-accent);
+    border: 1px solid color-mix(in srgb, var(--md-accent) 30%, transparent);
+    padding: 2px 7px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.chart-active-badge:hover {
+    background-color: var(--md-accent);
+    color: var(--md-on-accent);
+}
+
+.chart-active-badge.hidden {
+    display: none;
+}
+
+.chart-mini-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    border-radius: var(--radius-pill);
+    background-color: var(--md-surface-container);
+    color: var(--md-on-surface-variant);
+    border: 1px solid var(--md-outline-variant);
+    padding: 3px 8px;
+    font-size: 0.69rem;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.chart-mini-legend-item:hover {
+    background-color: var(--md-surface-container-highest);
+    color: var(--md-on-surface);
+}
+
+.chart-mini-legend-item.is-active,
+.chart-mini-legend-item[aria-pressed="true"] {
+    background-color: var(--md-accent-soft);
+    color: var(--md-accent);
+    border-color: var(--md-accent);
+    font-weight: 600;
+}
+
 /* Filas densas de movimientos (py-2.5 px-3.5) */
 .tx-row {
     display: flex;
