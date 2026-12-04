@@ -82,4 +82,20 @@ public class CuentaService {
         cuentaRepository.delete(cuenta);
         log.info("Cuenta eliminada correctamente: {}", cuentaId);
     }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void eliminarCuentaDeUsuario(UUID cuentaId, UUID usuarioId) {
+        log.info("Solicitada eliminación de cuenta {} por el usuario {}", cuentaId, usuarioId);
+        Cuenta cuenta = cuentaRepository.findByIdForUpdate(cuentaId)
+                .orElseThrow(() -> new CuentaNoEncontradaException(cuentaId));
+
+        if (cuenta.getUsuario() == null || !cuenta.getUsuario().getId().equals(usuarioId)) {
+            log.warn("Acceso denegado (IDOR): el usuario {} intentó eliminar la cuenta {} de otro propietario",
+                    usuarioId, cuentaId);
+            throw new CuentaNoEncontradaException(cuentaId);
+        }
+
+        cuentaRepository.delete(cuenta);
+        log.info("Cuenta {} eliminada correctamente por su propietario {}", cuentaId, usuarioId);
+    }
 }

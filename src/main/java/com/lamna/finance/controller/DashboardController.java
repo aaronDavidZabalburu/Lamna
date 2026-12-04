@@ -24,11 +24,13 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -96,6 +98,23 @@ public class DashboardController {
             redirectAttributes.addFlashAttribute("mensaje", "Cuenta \"" + dto.nombre() + "\" creada correctamente");
         } catch (LamnaException ex) {
             log.warn("No se pudo crear la cuenta: {}", ex.getMessage());
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return REDIRECT_DASHBOARD;
+    }
+
+    @PostMapping("/cuentas/{id}/eliminar")
+    public String eliminarCuenta(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @PathVariable UUID id,
+            RedirectAttributes redirectAttributes
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        try {
+            cuentaService.eliminarCuentaDeUsuario(id, usuario.getId());
+            redirectAttributes.addFlashAttribute("mensaje", "Cuenta eliminada correctamente");
+        } catch (LamnaException ex) {
+            log.warn("No se pudo eliminar la cuenta {}: {}", id, ex.getMessage());
             redirectAttributes.addFlashAttribute("error", ex.getMessage());
         }
         return REDIRECT_DASHBOARD;
