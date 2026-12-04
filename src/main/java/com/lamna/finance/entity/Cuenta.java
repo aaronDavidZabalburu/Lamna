@@ -55,4 +55,8 @@ public class Cuenta {
     @Builder.Default
     @OneToMany(mappedBy = "cuenta", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Transaccion> transacciones = new ArrayList<>();
+
+    @Builder.Default
+    @OneToMany(mappedBy = "cuenta", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<TransaccionProgramada> transaccionesProgramadas = new ArrayList<>();
 }

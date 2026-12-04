@@ -3,6 +3,7 @@ package com.lamna.finance.controller;
 import com.lamna.finance.dto.CrearCuentaDTO;
 import com.lamna.finance.dto.CrearTransaccionDTO;
 import com.lamna.finance.dto.CuentaResponseDTO;
+import com.lamna.finance.dto.TransaccionProgramadaResponseDTO;
 import com.lamna.finance.dto.TransaccionResponseDTO;
 import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoCuenta;
@@ -11,6 +12,7 @@ import com.lamna.finance.entity.Usuario;
 import com.lamna.finance.exception.UsuarioNoEncontradoException;
 import com.lamna.finance.repository.UsuarioRepository;
 import com.lamna.finance.service.CuentaService;
+import com.lamna.finance.service.TransaccionProgramadaService;
 import com.lamna.finance.service.TransaccionService;
 import com.lamna.shared.exception.LamnaException;
 import jakarta.validation.Valid;
@@ -44,6 +46,7 @@ public class DashboardController {
     private final UsuarioRepository usuarioRepository;
     private final CuentaService cuentaService;
     private final TransaccionService transaccionService;
+    private final TransaccionProgramadaService transaccionProgramadaService;
 
     @GetMapping("/login")
     public String login() {
@@ -55,12 +58,18 @@ public class DashboardController {
         Usuario usuario = obtenerUsuario(oauth2User);
         log.debug("Cargando dashboard del usuario {}", usuario.getEmail());
 
+        transaccionProgramadaService.procesarPendientesDeUsuario(usuario.getId());
+
         List<CuentaResponseDTO> cuentas = cuentaService.listarCuentasPorUsuario(usuario.getId());
 
         List<TransaccionResponseDTO> transacciones = transaccionService.listarRecientesPorUsuario(
                 usuario.getId(),
                 PageRequest.of(0, MAX_TRANSACCIONES_RECIENTES)
         );
+
+        long programadasActivasCount = transaccionProgramadaService.listarPorUsuario(usuario.getId()).stream()
+                .filter(TransaccionProgramadaResponseDTO::activa)
+                .count();
 
         BigDecimal saldoTotal = cuentas.stream()
                 .map(CuentaResponseDTO::saldo)
@@ -72,6 +81,7 @@ public class DashboardController {
         model.addAttribute("cuentas", cuentas);
         model.addAttribute("transacciones", transacciones);
         model.addAttribute("saldoTotal", saldoTotal);
+        model.addAttribute("programadasActivasCount", programadasActivasCount);
         model.addAttribute("tiposCuenta", TipoCuenta.values());
         model.addAttribute("tiposTransaccion", TipoTransaccion.values());
         model.addAttribute("categorias", CategoriaTransaccion.values());

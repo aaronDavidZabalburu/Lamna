@@ -4,6 +4,7 @@ import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoTransaccion;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.Builder;
@@ -31,6 +32,7 @@ public record CrearTransaccionDTO(
 
         CategoriaTransaccion categoria,
 
+        @PastOrPresent(message = "La fecha de la transacción no puede ser posterior a hoy")
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
         LocalDate fecha
 ) {

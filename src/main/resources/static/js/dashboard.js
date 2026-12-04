@@ -24,6 +24,7 @@ const MESES_LARGOS = [
     'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
     'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
 ];
+const DIAS_SEMANA_ISO = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
 const FORMATEADOR_NUM = new Intl.NumberFormat('es-ES', {
     minimumFractionDigits: 2,
@@ -536,7 +537,40 @@ function actualizarEtiquetaFechaLocal() {
     }
 }
 
+function calcularSaltoAdelanteSuperaHoy() {
+    const hoyISO = formatearFechaISO(new Date());
+    const actual = parsearFechaISO(estado.fecha);
+
+    if (estado.periodo === 'DIA') {
+        const manana = new Date(actual.getFullYear(), actual.getMonth(), actual.getDate() + 1);
+        return formatearFechaISO(manana) > hoyISO;
+    }
+    if (estado.periodo === 'SEMANA') {
+        const diaSemana = actual.getDay();
+        const diffLunes = diaSemana === 0 ? -6 : 1 - diaSemana;
+        const lunesSiguiente = new Date(actual.getFullYear(), actual.getMonth(), actual.getDate() + diffLunes + 7);
+        return formatearFechaISO(lunesSiguiente) > hoyISO;
+    }
+    const inicioMesSiguiente = new Date(actual.getFullYear(), actual.getMonth() + 1, 1);
+    return formatearFechaISO(inicioMesSiguiente) > hoyISO;
+}
+
+function actualizarEstadoBotonSiguiente() {
+    if (!btnFechaSiguiente) {
+        return;
+    }
+    const bloqueado = calcularSaltoAdelanteSuperaHoy();
+    btnFechaSiguiente.disabled = bloqueado;
+    btnFechaSiguiente.setAttribute('aria-disabled', String(bloqueado));
+}
+
 function desplazarFecha(delta) {
+    const hoyISO = formatearFechaISO(new Date());
+    if (delta > 0 && calcularSaltoAdelanteSuperaHoy()) {
+        actualizarEstadoBotonSiguiente();
+        return;
+    }
+
     const actual = parsearFechaISO(estado.fecha);
     let nuevaFecha;
     if (estado.periodo === 'DIA') {
@@ -546,17 +580,26 @@ function desplazarFecha(delta) {
     } else {
         nuevaFecha = new Date(actual.getFullYear(), actual.getMonth() + delta, 1);
     }
-    estado.fecha = formatearFechaISO(nuevaFecha);
+
+    let nuevaFechaISO = formatearFechaISO(nuevaFecha);
+    if (nuevaFechaISO > hoyISO) {
+        nuevaFechaISO = hoyISO;
+    }
+    estado.fecha = nuevaFechaISO;
 
     if (flatpickrInstancia) {
         flatpickrInstancia.setDate(estado.fecha, false);
+    } else if (inputFechaPicker) {
+        inputFechaPicker.value = estado.fecha;
     }
     actualizarEtiquetaFechaLocal();
+    actualizarEstadoBotonSiguiente();
     cargarResumenFinanciero();
 }
 
 function inicializarFlatpickr() {
     actualizarEtiquetaFechaLocal();
+    actualizarEstadoBotonSiguiente();
 
     if (typeof window.flatpickr === 'function' && inputFechaPicker) {
         const localeEs = (window.flatpickr.l10ns && window.flatpickr.l10ns.es)
@@ -567,25 +610,33 @@ function inicializarFlatpickr() {
             locale: localeEs,
             dateFormat: 'Y-m-d',
             defaultDate: estado.fecha,
+            maxDate: 'today',
             disableMobile: true,
             positionElement: btnFechaSelector || inputFechaPicker,
             onChange: (_selectedDates, dateStr) => {
-                if (dateStr && dateStr !== estado.fecha) {
+                const hoyISO = formatearFechaISO(new Date());
+                if (dateStr && dateStr <= hoyISO && dateStr !== estado.fecha) {
                     estado.fecha = dateStr;
                     actualizarEtiquetaFechaLocal();
+                    actualizarEstadoBotonSiguiente();
                     cargarResumenFinanciero();
                 }
             }
         });
 
         if (btnFechaSelector) {
-            btnFechaSelector.addEventListener('click', () => flatpickrInstancia.open());
+            btnFechaSelector.addEventListener('click', () => {
+                flatpickrInstancia.set('maxDate', 'today');
+                flatpickrInstancia.open();
+            });
         }
     } else if (btnFechaSelector && inputFechaPicker) {
         inputFechaPicker.type = 'date';
         inputFechaPicker.value = estado.fecha;
+        inputFechaPicker.max = formatearFechaISO(new Date());
         inputFechaPicker.readOnly = false;
         btnFechaSelector.addEventListener('click', () => {
+            inputFechaPicker.max = formatearFechaISO(new Date());
             if (typeof inputFechaPicker.showPicker === 'function') {
                 inputFechaPicker.showPicker();
             } else {
@@ -593,10 +644,14 @@ function inicializarFlatpickr() {
             }
         });
         inputFechaPicker.addEventListener('change', () => {
-            if (inputFechaPicker.value) {
+            const hoyISO = formatearFechaISO(new Date());
+            if (inputFechaPicker.value && inputFechaPicker.value <= hoyISO) {
                 estado.fecha = inputFechaPicker.value;
                 actualizarEtiquetaFechaLocal();
+                actualizarEstadoBotonSiguiente();
                 cargarResumenFinanciero();
+            } else if (inputFechaPicker.value > hoyISO) {
+                inputFechaPicker.value = estado.fecha;
             }
         });
     }
@@ -1152,6 +1207,7 @@ function inicializarEventosFiltros() {
             estado.periodo = nuevoPeriodo;
             sincronizarControlesFiltro(false);
             actualizarEtiquetaFechaLocal();
+            actualizarEstadoBotonSiguiente();
             cargarResumenFinanciero();
         });
     });
@@ -1274,13 +1330,33 @@ function inicializarModalesYCategorizacionIA() {
     const inputTipo = document.getElementById('transaccion-tipo');
     const selectCuenta = document.getElementById('transaccion-cuenta');
     const inputImporte = document.getElementById('transaccion-importe');
+    const conceptoWrap = document.getElementById('transaccion-concepto-wrap');
     const inputConcepto = document.getElementById('transaccion-concepto');
+    const fechaWrap = document.getElementById('transaccion-fecha-wrap');
     const inputFecha = document.getElementById('transaccion-fecha');
     const fechaAviso = document.getElementById('transaccion-fecha-aviso');
     const fechaAvisoTexto = document.getElementById('transaccion-fecha-aviso-texto');
+    const programarBloque = document.getElementById('transaccion-programar-bloque');
+    const programarToggle = document.getElementById('transaccion-programar-toggle');
+    const programarCampos = document.getElementById('transaccion-programar-campos');
+    const progFrecuencia = document.getElementById('prog-frecuencia');
+    const progDiaMesWrap = document.getElementById('prog-dia-mes-wrap');
+    const progDiaMes = document.getElementById('prog-dia-mes');
+    const progDiaSemanaWrap = document.getElementById('prog-dia-semana-wrap');
+    const progDiaSemana = document.getElementById('prog-dia-semana');
+    const progMesWrap = document.getElementById('prog-mes-wrap');
+    const progMes = document.getElementById('prog-mes');
+    const progResumenCopia = document.getElementById('prog-resumen-copia');
     const inputCategoria = document.getElementById('transaccion-categoria');
     const botonesModalTipo = Array.from(document.querySelectorAll('[data-modal-tipo]'));
     const chipsModalCategoria = Array.from(document.querySelectorAll('[data-modal-categoria]'));
+
+    const btnAbrirProgramadas = document.getElementById('btn-abrir-programadas');
+    const programadasBadge = document.getElementById('programadas-badge');
+    const modalProgramadas = document.getElementById('modal-programadas');
+    const listaProgramadas = document.getElementById('lista-programadas');
+    const programadasVacio = document.getElementById('programadas-vacio');
+    const btnNuevaProgramadaDesdeModal = document.getElementById('btn-nueva-programada-desde-modal');
 
     const btnSugerirCategoria = document.getElementById('btn-sugerir-categoria');
     const btnSugerirTexto = document.getElementById('btn-sugerir-categoria-texto');
@@ -1295,6 +1371,7 @@ function inicializarModalesYCategorizacionIA() {
     let cancelarOndaActiva = null;
     let confirmacionCloseTimer = null;
     let refrescoPendienteAlCerrar = false;
+    let refrescoProgramadasPendiente = false;
 
     // Cierre común de todos los <dialog> por botón [data-close-dialog] y clic en backdrop
     document.querySelectorAll('dialog.lamna-dialog').forEach((dialog) => {
@@ -1462,19 +1539,118 @@ function inicializarModalesYCategorizacionIA() {
         fechaAviso.classList.add('hidden');
     }
 
-    function prepararPantallaConfirmacion(txGuardada, esEdicion) {
+    function formatearFechaSlash(iso) {
+        if (!iso || iso.length < 10) {
+            return '';
+        }
+        const partes = iso.substring(0, 10).split('-');
+        if (partes.length !== 3) {
+            return iso;
+        }
+        return partes[2] + '/' + partes[1] + '/' + partes[0];
+    }
+
+    function describirFrecuenciaRegla(regla) {
+        if (!regla) {
+            return '';
+        }
+        if (regla.frecuencia === 'SEMANAL') {
+            const nombreDia = DIAS_SEMANA_ISO[regla.diaEjecucion] || ('Día ' + regla.diaEjecucion);
+            return nombreDia + ' · Semanal';
+        }
+        if (regla.frecuencia === 'ANUAL') {
+            const mesIdx = Math.max(0, Math.min(11, (Number(regla.mesEjecucion) || 1) - 1));
+            return 'Día ' + regla.diaEjecucion + ' ' + MESES_CORTOS[mesIdx] + ' · Anual';
+        }
+        return 'Día ' + regla.diaEjecucion + ' · Mensual';
+    }
+
+    function actualizarResumenProgramacion() {
+        if (!progResumenCopia || !progFrecuencia) {
+            return;
+        }
+        const freq = progFrecuencia.value || 'MENSUAL';
+        if (freq === 'SEMANAL') {
+            const diaIdx = Number(progDiaSemana ? progDiaSemana.value : 1) || 1;
+            const nombreDia = (DIAS_SEMANA_ISO[diaIdx] || 'Lunes').toLowerCase();
+            progResumenCopia.textContent = 'Se registrará automáticamente cada ' + nombreDia;
+        } else if (freq === 'ANUAL') {
+            const dia = Math.max(1, Math.min(31, Number(progDiaMes ? progDiaMes.value : 1) || 1));
+            const mesIdx = Math.max(0, Math.min(11, (Number(progMes ? progMes.value : 1) || 1) - 1));
+            progResumenCopia.textContent = 'Se registrará automáticamente cada día ' + dia + ' de ' + MESES_LARGOS[mesIdx].toLowerCase();
+        } else {
+            const dia = Math.max(1, Math.min(31, Number(progDiaMes ? progDiaMes.value : 1) || 1));
+            progResumenCopia.textContent = 'Se registrará automáticamente el día ' + dia + ' de cada mes';
+        }
+    }
+
+    function sincronizarCamposProgramacion() {
+        const esEdicion = Boolean(transaccionEditandoId);
+        const activo = !esEdicion && Boolean(programarToggle && programarToggle.checked);
+        const freq = progFrecuencia ? progFrecuencia.value : 'MENSUAL';
+
+        if (programarBloque) {
+            programarBloque.classList.toggle('hidden', esEdicion);
+        }
+        if (programarCampos) {
+            programarCampos.classList.toggle('hidden', !activo);
+        }
+        if (fechaWrap) {
+            fechaWrap.classList.toggle('hidden', activo);
+        }
+        if (conceptoWrap) {
+            conceptoWrap.classList.toggle('sm:col-span-7', !activo);
+            conceptoWrap.classList.toggle('sm:col-span-12', activo);
+        }
+        if (inputFecha) {
+            inputFecha.required = !activo;
+        }
+        if (activo && fechaAviso) {
+            fechaAviso.classList.add('hidden');
+        } else if (!activo) {
+            actualizarAvisoFechaModal();
+        }
+
+        if (progDiaMesWrap) {
+            progDiaMesWrap.classList.toggle('hidden', freq === 'SEMANAL');
+            progDiaMesWrap.classList.toggle('sm:col-span-7', freq === 'MENSUAL');
+            progDiaMesWrap.classList.toggle('sm:col-span-3', freq === 'ANUAL');
+        }
+        if (progDiaSemanaWrap) {
+            progDiaSemanaWrap.classList.toggle('hidden', freq !== 'SEMANAL');
+        }
+        if (progMesWrap) {
+            progMesWrap.classList.toggle('hidden', freq !== 'ANUAL');
+        }
+
+        if (btnSubmitTransaccion && !enviandoTransaccion) {
+            if (esEdicion) {
+                btnSubmitTransaccion.textContent = 'Guardar cambios';
+            } else {
+                btnSubmitTransaccion.textContent = activo ? 'Programar' : 'Registrar';
+            }
+        }
+
+        actualizarResumenProgramacion();
+    }
+
+    function prepararPantallaConfirmacion(txGuardada, esEdicion, esProgramada = false) {
         const meta = metaCategoria(txGuardada.categoria);
         const esIngreso = txGuardada.tipo === 'INGRESO';
         const signo = esIngreso ? '+' : '−';
 
         if (txConfirmIconCat) {
-            txConfirmIconCat.textContent = meta.icon;
+            txConfirmIconCat.textContent = esProgramada ? 'event_repeat' : meta.icon;
         }
         if (txConfirmBadge) {
             txConfirmBadge.classList.remove('is-confirmed');
         }
         if (txConfirmTitulo) {
-            txConfirmTitulo.textContent = esEdicion ? 'Movimiento actualizado' : 'Movimiento registrado';
+            if (esProgramada) {
+                txConfirmTitulo.textContent = 'Regla programada';
+            } else {
+                txConfirmTitulo.textContent = esEdicion ? 'Movimiento actualizado' : 'Movimiento registrado';
+            }
         }
         if (txConfirmConcepto) {
             txConfirmConcepto.textContent = txGuardada.concepto || '';
@@ -1484,10 +1660,15 @@ function inicializarModalesYCategorizacionIA() {
             txConfirmImporte.style.color = esIngreso ? 'var(--md-positive)' : 'var(--md-negative)';
         }
         if (txConfirmMeta) {
-            const fechaConfirm = typeof txGuardada.fecha === 'string' && txGuardada.fecha.length >= 10
-                ? ' · ' + formatearFechaCortaModal(txGuardada.fecha)
-                : '';
-            txConfirmMeta.textContent = (txGuardada.cuentaNombre || 'Cuenta') + ' · ' + meta.label + fechaConfirm;
+            if (esProgramada) {
+                txConfirmMeta.textContent = (txGuardada.cuentaNombre || 'Cuenta')
+                    + ' · ' + describirFrecuenciaRegla(txGuardada);
+            } else {
+                const fechaConfirm = typeof txGuardada.fecha === 'string' && txGuardada.fecha.length >= 10
+                    ? ' · ' + formatearFechaCortaModal(txGuardada.fecha)
+                    : '';
+                txConfirmMeta.textContent = (txGuardada.cuentaNombre || 'Cuenta') + ' · ' + meta.label + fechaConfirm;
+            }
         }
     }
 
@@ -1520,9 +1701,244 @@ function inicializarModalesYCategorizacionIA() {
         iaCategoriaFeedback.textContent = mensaje;
     }
 
+    function renderizarProgramadas(reglas) {
+        const items = Array.isArray(reglas) ? reglas : [];
+        const activasCount = items.filter((r) => r.activa).length;
+
+        if (programadasBadge) {
+            programadasBadge.textContent = String(activasCount);
+        }
+
+        if (!listaProgramadas || !programadasVacio) {
+            return;
+        }
+        listaProgramadas.innerHTML = '';
+
+        if (items.length === 0) {
+            programadasVacio.classList.remove('hidden');
+            return;
+        }
+        programadasVacio.classList.add('hidden');
+
+        items.forEach((regla) => {
+            const meta = metaCategoria(regla.categoria);
+            const esIngreso = regla.tipo === 'INGRESO';
+            const signo = esIngreso ? '+' : '−';
+            const colorImporte = esIngreso ? 'var(--md-positive)' : 'var(--md-negative)';
+            const idSeguro = escapeHtml(regla.id);
+
+            const card = document.createElement('article');
+            card.className = 'prog-rule-row' + (regla.activa ? '' : ' is-paused');
+
+            const estadoPill = regla.activa
+                ? '<span class="rounded-full bg-accent-soft text-accent px-2 py-0.5 text-[10px] font-semibold">Activa</span>'
+                : '<span class="rounded-full bg-surface-container-highest text-on-surface-variant px-2 py-0.5 text-[10px] font-semibold">Pausada</span>';
+
+            const errorHtml = regla.ultimoError
+                ? '<div class="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium" style="background-color: var(--md-negative-container); color: var(--md-negative);">'
+                    + '  <span class="material-symbols-rounded icon-xs shrink-0">warning</span>'
+                    + '  <span class="truncate">' + escapeHtml(regla.ultimoError) + '</span>'
+                    + '</div>'
+                : '';
+
+            card.innerHTML =
+                '<div class="flex items-start justify-between gap-3">'
+                + '  <div class="flex items-center gap-2.5 min-w-0">'
+                + '    <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container border border-outline-variant text-on-surface">'
+                + '      <span class="material-symbols-rounded icon-sm">' + escapeHtml(meta.icon) + '</span>'
+                + '    </span>'
+                + '    <div class="min-w-0">'
+                + '      <div class="flex items-center gap-1.5 flex-wrap">'
+                + '        <p class="truncate text-xs sm:text-sm font-semibold text-on-surface">' + escapeHtml(regla.concepto) + '</p>'
+                + '        ' + estadoPill
+                + '      </div>'
+                + '      <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-on-surface-variant">'
+                + '        <span>' + escapeHtml(regla.cuentaNombre || 'Cuenta') + '</span>'
+                + '        <span aria-hidden="true">·</span>'
+                + '        <span>' + escapeHtml(describirFrecuenciaRegla(regla)) + '</span>'
+                + '        <span aria-hidden="true">·</span>'
+                + '        <span class="tabular-nums">Próx: ' + escapeHtml(formatearFechaSlash(regla.proximaEjecucion)) + '</span>'
+                + '      </div>'
+                + '    </div>'
+                + '  </div>'
+                + '  <div class="flex items-center gap-1.5 shrink-0">'
+                + '    <p class="text-xs sm:text-sm font-bold tabular-nums mr-1" style="color:' + colorImporte + ';">'
+                + '      ' + signo + escapeHtml(FORMATEADOR_NUM.format(Math.abs(Number(regla.importe) || 0))) + ' €'
+                + '    </p>'
+                + '    <button type="button" class="btn-icon-pill h-7 w-7" data-toggle-prog-id="' + idSeguro + '"'
+                + '            title="' + (regla.activa ? 'Pausar regla' : 'Reanudar regla') + '"'
+                + '            aria-label="' + (regla.activa ? 'Pausar ' : 'Reanudar ') + escapeHtml(regla.concepto) + '">'
+                + '      <span class="material-symbols-rounded icon-xs">' + (regla.activa ? 'pause' : 'play_arrow') + '</span>'
+                + '    </button>'
+                + '    <button type="button" class="btn-icon-pill h-7 w-7 hover:text-negative" data-eliminar-prog-id="' + idSeguro + '"'
+                + '            title="Eliminar regla programada"'
+                + '            aria-label="Eliminar ' + escapeHtml(regla.concepto) + '">'
+                + '      <span class="material-symbols-rounded icon-xs">delete_outline</span>'
+                + '    </button>'
+                + '  </div>'
+                + '</div>'
+                + errorHtml;
+
+            listaProgramadas.appendChild(card);
+        });
+    }
+
+    async function cargarProgramadas() {
+        try {
+            const response = await fetch('/api/finanzas/programadas', {
+                headers: { Accept: 'application/json' }
+            });
+            if (!response.ok) {
+                return;
+            }
+            const reglas = await response.json();
+            renderizarProgramadas(reglas);
+        } catch (_) {
+            // Fallback silencioso
+        }
+    }
+
+    function abrirModalNuevaTransaccion(tipoInicial = 'GASTO', activarProgramar = false) {
+        if (!modalTransaccion) {
+            return;
+        }
+        const hoyISO = formatearFechaISO(new Date());
+        transaccionEditandoId = null;
+        fechaOriginalEdicion = null;
+        restaurarVistaFormulario();
+        resetearFeedbackCategoria();
+        configurarModoModalTransaccion(false);
+
+        if (inputConcepto) inputConcepto.value = '';
+        if (inputImporte) inputImporte.value = '';
+
+        const fechaInicial = (estado.fecha && estado.fecha <= hoyISO) ? estado.fecha : hoyISO;
+        if (inputFecha) {
+            inputFecha.max = hoyISO;
+            inputFecha.value = fechaInicial;
+        }
+
+        const refDate = parsearFechaISO(fechaInicial);
+        if (progFrecuencia) progFrecuencia.value = 'MENSUAL';
+        if (progDiaMes) progDiaMes.value = String(refDate.getDate());
+        if (progDiaSemana) {
+            const diaIso = refDate.getDay() === 0 ? 7 : refDate.getDay();
+            progDiaSemana.value = String(diaIso);
+        }
+        if (progMes) progMes.value = String(refDate.getMonth() + 1);
+        if (programarToggle) {
+            programarToggle.checked = Boolean(activarProgramar);
+        }
+
+        sincronizarCamposProgramacion();
+        seleccionarTipoModal(tipoInicial || 'GASTO');
+        seleccionarCategoriaModal('OTROS', false);
+
+        if (estado.cuentaId && selectCuenta) {
+            const existe = Array.from(selectCuenta.options).some((opt) => opt.value === estado.cuentaId);
+            if (existe) {
+                selectCuenta.value = estado.cuentaId;
+            }
+        }
+
+        modalTransaccion.showModal();
+        if (inputImporte) {
+            inputImporte.focus();
+        }
+    }
+
     if (inputFecha) {
         inputFecha.addEventListener('change', actualizarAvisoFechaModal);
         inputFecha.addEventListener('input', actualizarAvisoFechaModal);
+    }
+
+    if (programarToggle) {
+        programarToggle.addEventListener('change', sincronizarCamposProgramacion);
+    }
+    if (progFrecuencia) {
+        progFrecuencia.addEventListener('change', sincronizarCamposProgramacion);
+    }
+    if (progDiaMes) {
+        progDiaMes.addEventListener('input', actualizarResumenProgramacion);
+        progDiaMes.addEventListener('change', actualizarResumenProgramacion);
+    }
+    if (progDiaSemana) {
+        progDiaSemana.addEventListener('change', actualizarResumenProgramacion);
+    }
+    if (progMes) {
+        progMes.addEventListener('change', actualizarResumenProgramacion);
+    }
+
+    if (btnAbrirProgramadas && modalProgramadas) {
+        btnAbrirProgramadas.addEventListener('click', () => {
+            modalProgramadas.showModal();
+            cargarProgramadas();
+        });
+    }
+
+    if (btnNuevaProgramadaDesdeModal) {
+        btnNuevaProgramadaDesdeModal.addEventListener('click', () => {
+            if (modalProgramadas && modalProgramadas.open) {
+                modalProgramadas.close();
+            }
+            abrirModalNuevaTransaccion('GASTO', true);
+        });
+    }
+
+    if (listaProgramadas) {
+        listaProgramadas.addEventListener('click', async (e) => {
+            const btnToggle = e.target.closest('[data-toggle-prog-id]');
+            if (btnToggle) {
+                const id = btnToggle.dataset.toggleProgId;
+                btnToggle.disabled = true;
+                try {
+                    const response = await fetch('/api/finanzas/programadas/' + encodeURIComponent(id) + '/toggle', {
+                        method: 'PATCH',
+                        headers: obtenerCabecerasCsrf({ Accept: 'application/json' })
+                    });
+                    if (!response.ok) {
+                        mostrarToast('No se pudo actualizar el estado de la regla.', 'error', 4000);
+                        return;
+                    }
+                    const actualizada = await response.json();
+                    mostrarToast(
+                        actualizada.activa ? 'Regla programada reanudada.' : 'Regla programada pausada.',
+                        'info',
+                        3200
+                    );
+                    await cargarProgramadas();
+                    refrescarCuentasEnVivo();
+                    cargarResumenFinanciero();
+                } catch (_) {
+                    mostrarToast('Error de conexión al actualizar la regla.', 'error', 4000);
+                } finally {
+                    btnToggle.disabled = false;
+                }
+                return;
+            }
+
+            const btnEliminar = e.target.closest('[data-eliminar-prog-id]');
+            if (btnEliminar) {
+                const id = btnEliminar.dataset.eliminarProgId;
+                btnEliminar.disabled = true;
+                try {
+                    const response = await fetch('/api/finanzas/programadas/' + encodeURIComponent(id), {
+                        method: 'DELETE',
+                        headers: obtenerCabecerasCsrf({ Accept: 'application/json' })
+                    });
+                    if (!response.ok) {
+                        mostrarToast('No se pudo eliminar la regla programada.', 'error', 4000);
+                        return;
+                    }
+                    mostrarToast('Regla programada eliminada.', 'success', 3200);
+                    await cargarProgramadas();
+                } catch (_) {
+                    mostrarToast('Error de conexión al eliminar la regla.', 'error', 4000);
+                } finally {
+                    btnEliminar.disabled = false;
+                }
+            }
+        });
     }
 
     botonesModalTipo.forEach((btn) => {
@@ -1536,35 +1952,7 @@ function inicializarModalesYCategorizacionIA() {
     // Apertura en modo CREACIÓN (+ Nuevo gasto / + Nuevo ingreso)
     botonesAbrirTransaccion.forEach((btn) => {
         btn.addEventListener('click', () => {
-            if (!modalTransaccion) {
-                return;
-            }
-            transaccionEditandoId = null;
-            fechaOriginalEdicion = null;
-            restaurarVistaFormulario();
-            resetearFeedbackCategoria();
-            configurarModoModalTransaccion(false);
-
-            if (inputConcepto) inputConcepto.value = '';
-            if (inputImporte) inputImporte.value = '';
-            if (inputFecha) {
-                inputFecha.value = estado.fecha || formatearFechaISO(new Date());
-            }
-            actualizarAvisoFechaModal();
-            seleccionarTipoModal(btn.dataset.abrirTransaccion || 'GASTO');
-            seleccionarCategoriaModal('OTROS', false);
-
-            if (estado.cuentaId && selectCuenta) {
-                const existe = Array.from(selectCuenta.options).some((opt) => opt.value === estado.cuentaId);
-                if (existe) {
-                    selectCuenta.value = estado.cuentaId;
-                }
-            }
-
-            modalTransaccion.showModal();
-            if (inputImporte) {
-                inputImporte.focus();
-            }
+            abrirModalNuevaTransaccion(btn.dataset.abrirTransaccion || 'GASTO', false);
         });
     });
 
@@ -1573,11 +1961,15 @@ function inicializarModalesYCategorizacionIA() {
         if (!modalTransaccion || !tx) {
             return;
         }
+        const hoyISO = formatearFechaISO(new Date());
         transaccionEditandoId = String(tx.id);
         restaurarVistaFormulario();
         resetearFeedbackCategoria();
         configurarModoModalTransaccion(true);
 
+        if (programarToggle) {
+            programarToggle.checked = false;
+        }
         if (selectCuenta && tx.cuentaId) {
             selectCuenta.value = String(tx.cuentaId);
         }
@@ -1590,12 +1982,13 @@ function inicializarModalesYCategorizacionIA() {
         }
         const fechaTxISO = (typeof tx.fecha === 'string' && tx.fecha.length >= 10)
             ? tx.fecha.substring(0, 10)
-            : (estado.fecha || formatearFechaISO(new Date()));
+            : (estado.fecha || hoyISO);
         fechaOriginalEdicion = fechaTxISO;
         if (inputFecha) {
+            inputFecha.max = hoyISO;
             inputFecha.value = fechaTxISO;
         }
-        actualizarAvisoFechaModal();
+        sincronizarCamposProgramacion();
         seleccionarTipoModal(tx.tipo || 'GASTO');
         seleccionarCategoriaModal(tx.categoria || 'OTROS', false);
 
@@ -1671,18 +2064,76 @@ function inicializarModalesYCategorizacionIA() {
             const importe = inputImporte ? parseFloat(inputImporte.value) : NaN;
             const tipo = inputTipo ? inputTipo.value : 'GASTO';
             const categoria = inputCategoria ? inputCategoria.value : 'OTROS';
-            const fecha = (inputFecha && inputFecha.value) ? inputFecha.value : estado.fecha;
+            const esEdicion = Boolean(transaccionEditandoId);
+            const esProgramada = !esEdicion && Boolean(programarToggle && programarToggle.checked);
+            const hoyISO = formatearFechaISO(new Date());
 
             if (!cuentaId || !concepto || Number.isNaN(importe) || importe <= 0) {
                 mostrarToast('Completa cuenta, concepto y un importe mayor que 0.', 'error', 4000);
                 return;
             }
 
-            const esEdicion = Boolean(transaccionEditandoId);
-            const url = esEdicion
-                ? '/api/finanzas/transacciones/' + encodeURIComponent(transaccionEditandoId)
-                : '/api/finanzas/transacciones';
-            const method = esEdicion ? 'PUT' : 'POST';
+            let url;
+            let method;
+            let payload;
+
+            if (esProgramada) {
+                const frecuencia = progFrecuencia ? progFrecuencia.value : 'MENSUAL';
+                const diaEjecucion = frecuencia === 'SEMANAL'
+                    ? parseInt(progDiaSemana ? progDiaSemana.value : '1', 10)
+                    : parseInt(progDiaMes ? progDiaMes.value : '1', 10);
+                const mesEjecucion = frecuencia === 'ANUAL'
+                    ? parseInt(progMes ? progMes.value : '1', 10)
+                    : null;
+
+                const diaMax = frecuencia === 'SEMANAL' ? 7 : 31;
+                if (Number.isNaN(diaEjecucion) || diaEjecucion < 1 || diaEjecucion > diaMax) {
+                    mostrarToast(
+                        frecuencia === 'SEMANAL'
+                            ? 'Selecciona un día de la semana válido.'
+                            : 'Introduce un día del mes entre 1 y 31.',
+                        'error',
+                        4000
+                    );
+                    return;
+                }
+
+                url = '/api/finanzas/programadas';
+                method = 'POST';
+                payload = {
+                    cuentaId: cuentaId,
+                    concepto: concepto,
+                    importe: Number(importe.toFixed(2)),
+                    tipo: tipo,
+                    categoria: categoria,
+                    frecuencia: frecuencia,
+                    diaEjecucion: diaEjecucion,
+                    mesEjecucion: mesEjecucion
+                };
+            } else {
+                const fecha = (inputFecha && inputFecha.value) ? inputFecha.value : estado.fecha;
+                if (fecha && fecha > hoyISO) {
+                    mostrarToast('La fecha de la transacción no puede ser posterior a hoy.', 'error', 4500);
+                    return;
+                }
+
+                url = esEdicion
+                    ? '/api/finanzas/transacciones/' + encodeURIComponent(transaccionEditandoId)
+                    : '/api/finanzas/transacciones';
+                method = esEdicion ? 'PUT' : 'POST';
+                payload = {
+                    cuentaId: cuentaId,
+                    concepto: concepto,
+                    importe: Number(importe.toFixed(2)),
+                    tipo: tipo,
+                    categoria: categoria,
+                    fecha: fecha
+                };
+            }
+
+            const textoBotonOriginal = esEdicion
+                ? 'Guardar cambios'
+                : (esProgramada ? 'Programar' : 'Registrar');
 
             enviandoTransaccion = true;
             if (btnSubmitTransaccion) {
@@ -1697,14 +2148,7 @@ function inicializarModalesYCategorizacionIA() {
                         'Content-Type': 'application/json',
                         Accept: 'application/json'
                     }),
-                    body: JSON.stringify({
-                        cuentaId: cuentaId,
-                        concepto: concepto,
-                        importe: Number(importe.toFixed(2)),
-                        tipo: tipo,
-                        categoria: categoria,
-                        fecha: fecha
-                    })
+                    body: JSON.stringify(payload)
                 });
 
                 if (response.status === 401) {
@@ -1712,15 +2156,17 @@ function inicializarModalesYCategorizacionIA() {
                     enviandoTransaccion = false;
                     if (btnSubmitTransaccion) {
                         btnSubmitTransaccion.disabled = false;
-                        btnSubmitTransaccion.textContent = esEdicion ? 'Guardar cambios' : 'Registrar';
+                        btnSubmitTransaccion.textContent = textoBotonOriginal;
                     }
                     return;
                 }
 
                 if (!response.ok) {
-                    let mensajeError = esEdicion
-                        ? 'No se pudieron guardar los cambios del movimiento.'
-                        : 'No se pudo registrar el movimiento.';
+                    let mensajeError = esProgramada
+                        ? 'No se pudo programar el movimiento recurrente.'
+                        : (esEdicion
+                            ? 'No se pudieron guardar los cambios del movimiento.'
+                            : 'No se pudo registrar el movimiento.');
                     try {
                         const errBody = await response.json();
                         if (errBody && errBody.message) {
@@ -1733,14 +2179,15 @@ function inicializarModalesYCategorizacionIA() {
                     enviandoTransaccion = false;
                     if (btnSubmitTransaccion) {
                         btnSubmitTransaccion.disabled = false;
-                        btnSubmitTransaccion.textContent = esEdicion ? 'Guardar cambios' : 'Registrar';
+                        btnSubmitTransaccion.textContent = textoBotonOriginal;
                     }
                     return;
                 }
 
                 const guardada = await response.json();
-                prepararPantallaConfirmacion(guardada, esEdicion);
+                prepararPantallaConfirmacion(guardada, esEdicion, esProgramada);
                 refrescoPendienteAlCerrar = true;
+                refrescoProgramadasPendiente = esProgramada;
 
                 cancelarOndaActiva = triggerDistortionWave({
                     container: modalTransaccionInner,
@@ -1784,7 +2231,7 @@ function inicializarModalesYCategorizacionIA() {
                 enviandoTransaccion = false;
                 if (btnSubmitTransaccion) {
                     btnSubmitTransaccion.disabled = false;
-                    btnSubmitTransaccion.textContent = esEdicion ? 'Guardar cambios' : 'Registrar';
+                    btnSubmitTransaccion.textContent = textoBotonOriginal;
                 }
             }
         });
@@ -1793,21 +2240,33 @@ function inicializarModalesYCategorizacionIA() {
     if (modalTransaccion) {
         modalTransaccion.addEventListener('close', () => {
             const debeRefrescar = refrescoPendienteAlCerrar;
+            const debeRefrescarProgramadas = refrescoProgramadasPendiente;
             refrescoPendienteAlCerrar = false;
+            refrescoProgramadasPendiente = false;
             restaurarVistaFormulario();
             resetearFeedbackCategoria();
             transaccionEditandoId = null;
             fechaOriginalEdicion = null;
+            if (programarToggle) {
+                programarToggle.checked = false;
+            }
             if (fechaAviso) {
                 fechaAviso.classList.add('hidden');
             }
+            sincronizarCamposProgramacion();
 
+            if (debeRefrescarProgramadas) {
+                cargarProgramadas();
+            }
             if (debeRefrescar) {
                 refrescarCuentasEnVivo();
                 cargarResumenFinanciero();
             }
         });
     }
+
+    // Sincronización inicial del badge de reglas programadas activas
+    cargarProgramadas();
 
     // Confirmar eliminación REST DELETE /api/finanzas/transacciones/{id}
     if (btnConfirmarEliminarTx) {

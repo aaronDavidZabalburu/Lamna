@@ -1,6 +1,7 @@
 package com.lamna.shared.exception;
 
 import com.lamna.finance.dto.PeriodoFiltro;
+import com.lamna.finance.exception.FechaTransaccionInvalidaException;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
@@ -97,5 +98,20 @@ class GlobalExceptionHandlerTest {
         assertThat(respUuid.getBody()).isNotNull();
         assertThat(respUuid.getBody().status()).isEqualTo(400);
         assertThat(respUuid.getBody().message()).contains("cuentaId").contains("UUID");
+    }
+
+    @Test
+    void fechaTransaccionInvalidaExceptionDebeDevolver400BadRequest() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/finanzas/transacciones");
+        LocalDate manana = LocalDate.now().plusDays(1);
+        FechaTransaccionInvalidaException ex = new FechaTransaccionInvalidaException(manana);
+
+        ResponseEntity<ErrorResponseDTO> response = handler.handleLamnaException(ex, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().status()).isEqualTo(400);
+        assertThat(response.getBody().path()).isEqualTo("/api/finanzas/transacciones");
+        assertThat(response.getBody().message()).contains(manana.toString());
     }
 }

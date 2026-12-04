@@ -54,6 +54,9 @@ class ResumenFinancieroServiceTest {
     @Mock
     private TransaccionRepository transaccionRepository;
 
+    @Mock
+    private TransaccionProgramadaService transaccionProgramadaService;
+
     private ResumenFinancieroService service;
     private Usuario usuario;
     private Cuenta cuentaPrincipal;
@@ -65,7 +68,8 @@ class ResumenFinancieroServiceTest {
                 usuarioRepository,
                 cuentaRepository,
                 transaccionRepository,
-                transaccionMapper
+                transaccionMapper,
+                transaccionProgramadaService
         );
 
         usuario = Usuario.builder()

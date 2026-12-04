@@ -20,7 +20,6 @@ import com.lamna.finance.repository.projection.TipoTotalProjection;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -39,7 +38,6 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class ResumenFinancieroService {
 
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
@@ -52,6 +50,7 @@ public class ResumenFinancieroService {
     private final CuentaRepository cuentaRepository;
     private final TransaccionRepository transaccionRepository;
     private final TransaccionMapper transaccionMapper;
+    private final TransaccionProgramadaService transaccionProgramadaService;
 
     public ResumenFinancieroDTO obtenerResumen(
             String emailUsuario,
@@ -68,6 +67,8 @@ public class ResumenFinancieroService {
             log.warn("Acceso denegado o cuenta inexistente: el usuario {} solicitó la cuenta {}", emailUsuario, cuentaId);
             throw new CuentaNoEncontradaException(cuentaId);
         }
+
+        transaccionProgramadaService.procesarPendientesDeUsuario(usuario.getId());
 
         PeriodoFiltro periodoEfectivo = periodo != null ? periodo : PeriodoFiltro.MES;
         LocalDate referencia = fechaReferencia != null ? fechaReferencia : LocalDate.now();

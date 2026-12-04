@@ -1,9 +1,11 @@
 package com.lamna.finance.controller.api;
 
 import com.lamna.finance.dto.CrearTransaccionDTO;
+import com.lamna.finance.dto.CrearTransaccionProgramadaDTO;
 import com.lamna.finance.dto.CuentaResponseDTO;
 import com.lamna.finance.dto.PeriodoFiltro;
 import com.lamna.finance.dto.ResumenFinancieroDTO;
+import com.lamna.finance.dto.TransaccionProgramadaResponseDTO;
 import com.lamna.finance.dto.TransaccionResponseDTO;
 import com.lamna.finance.entity.CategoriaTransaccion;
 import com.lamna.finance.entity.TipoTransaccion;
@@ -14,6 +16,7 @@ import com.lamna.finance.repository.CuentaRepository;
 import com.lamna.finance.repository.UsuarioRepository;
 import com.lamna.finance.service.CuentaService;
 import com.lamna.finance.service.ResumenFinancieroService;
+import com.lamna.finance.service.TransaccionProgramadaService;
 import com.lamna.finance.service.TransaccionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -46,6 +50,7 @@ public class FinanzasApiController {
     private final ResumenFinancieroService resumenFinancieroService;
     private final CuentaService cuentaService;
     private final TransaccionService transaccionService;
+    private final TransaccionProgramadaService transaccionProgramadaService;
     private final UsuarioRepository usuarioRepository;
     private final CuentaRepository cuentaRepository;
 
@@ -115,6 +120,48 @@ public class FinanzasApiController {
         Usuario usuario = obtenerUsuario(oauth2User);
         log.debug("Petición REST DELETE /api/finanzas/transacciones/{} para {}", id, usuario.getEmail());
         transaccionService.eliminarTransaccionDeUsuario(id, usuario.getId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/programadas")
+    public ResponseEntity<List<TransaccionProgramadaResponseDTO>> listarProgramadas(
+            @AuthenticationPrincipal OAuth2User oauth2User
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.debug("Petición REST GET /api/finanzas/programadas para {}", usuario.getEmail());
+        return ResponseEntity.ok(transaccionProgramadaService.listarPorUsuario(usuario.getId()));
+    }
+
+    @PostMapping("/programadas")
+    public ResponseEntity<TransaccionProgramadaResponseDTO> crearProgramada(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @Valid @RequestBody CrearTransaccionProgramadaDTO dto
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.debug("Petición REST POST /api/finanzas/programadas para {} en cuenta {}",
+                usuario.getEmail(), dto.cuentaId());
+        TransaccionProgramadaResponseDTO creada = transaccionProgramadaService.crearProgramada(usuario.getId(), dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(creada);
+    }
+
+    @PatchMapping("/programadas/{id}/toggle")
+    public ResponseEntity<TransaccionProgramadaResponseDTO> alternarProgramada(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @PathVariable UUID id
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.debug("Petición REST PATCH /api/finanzas/programadas/{}/toggle para {}", id, usuario.getEmail());
+        return ResponseEntity.ok(transaccionProgramadaService.alternarActiva(id, usuario.getId()));
+    }
+
+    @DeleteMapping("/programadas/{id}")
+    public ResponseEntity<Void> eliminarProgramada(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @PathVariable UUID id
+    ) {
+        Usuario usuario = obtenerUsuario(oauth2User);
+        log.debug("Petición REST DELETE /api/finanzas/programadas/{} para {}", id, usuario.getEmail());
+        transaccionProgramadaService.eliminarProgramada(id, usuario.getId());
         return ResponseEntity.noContent().build();
     }
 

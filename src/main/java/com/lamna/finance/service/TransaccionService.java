@@ -7,6 +7,7 @@ import com.lamna.finance.entity.Cuenta;
 import com.lamna.finance.entity.TipoTransaccion;
 import com.lamna.finance.entity.Transaccion;
 import com.lamna.finance.exception.CuentaNoEncontradaException;
+import com.lamna.finance.exception.FechaTransaccionInvalidaException;
 import com.lamna.finance.exception.SaldoInsuficienteException;
 import com.lamna.finance.exception.TransaccionNoEncontradaException;
 import com.lamna.finance.mapper.TransaccionMapper;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +37,8 @@ public class TransaccionService {
 
     @Transactional(rollbackFor = Exception.class)
     public TransaccionResponseDTO crearTransaccion(CrearTransaccionDTO dto) {
+        validarFechaNoFutura(dto.fecha());
+
         log.info("Registrando transacción '{}' ({} - {}) en la cuenta {}",
                 dto.concepto(), dto.tipo(), dto.importe(), dto.cuentaId());
 
@@ -132,6 +136,8 @@ public class TransaccionService {
             UUID usuarioId,
             CrearTransaccionDTO dto
     ) {
+        validarFechaNoFutura(dto.fecha());
+
         log.info("Solicitada actualización de transacción {} por el usuario {} (cuentaDestino={}, tipo={}, importe={})",
                 transaccionId, usuarioId, dto.cuentaId(), dto.tipo(), dto.importe());
 
@@ -249,6 +255,13 @@ public class TransaccionService {
         Transaccion transaccion = transaccionRepository.findById(transaccionId)
                 .orElseThrow(() -> new TransaccionNoEncontradaException(transaccionId));
         return transaccionMapper.toResponseDTO(transaccion);
+    }
+
+    private void validarFechaNoFutura(LocalDate fecha) {
+        if (fecha != null && fecha.isAfter(LocalDate.now())) {
+            log.warn("Intento de registrar o editar transacción con fecha futura: {}", fecha);
+            throw new FechaTransaccionInvalidaException(fecha);
+        }
     }
 
     private BigDecimal saldoSeguro(Cuenta cuenta) {

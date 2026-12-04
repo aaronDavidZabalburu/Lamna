@@ -9,6 +9,7 @@ import com.lamna.finance.entity.TipoTransaccion;
 import com.lamna.finance.entity.Transaccion;
 import com.lamna.finance.entity.Usuario;
 import com.lamna.finance.exception.CuentaNoEncontradaException;
+import com.lamna.finance.exception.FechaTransaccionInvalidaException;
 import com.lamna.finance.exception.SaldoInsuficienteException;
 import com.lamna.finance.exception.TransaccionNoEncontradaException;
 import com.lamna.finance.mapper.TransaccionMapper;
@@ -367,7 +368,7 @@ class TransaccionServiceTest {
     @Test
     void crearTransaccionConFechaSeleccionadaDebeGuardarEseDiaYNoLaFechaActual() {
         UUID cuentaId = UUID.randomUUID();
-        LocalDate fechaSeleccionada = LocalDate.of(2026, 11, 27);
+        LocalDate fechaSeleccionada = LocalDate.now().minusDays(7);
 
         Cuenta cuenta = Cuenta.builder()
                 .id(cuentaId)
@@ -410,7 +411,7 @@ class TransaccionServiceTest {
         UUID cuentaId = UUID.randomUUID();
         UUID txId = UUID.randomUUID();
         LocalDateTime fechaOriginal = LocalDateTime.of(2026, 4, 10, 14, 35, 22);
-        LocalDate nuevaFecha = LocalDate.of(2026, 11, 27);
+        LocalDate nuevaFecha = LocalDate.now().minusDays(7);
 
         Cuenta cuenta = Cuenta.builder()
                 .id(cuentaId)
@@ -446,7 +447,7 @@ class TransaccionServiceTest {
         TransaccionResponseDTO resultado = transaccionService.actualizarTransaccionDeUsuario(
                 txId, propietario.getId(), dto);
 
-        LocalDateTime esperada = LocalDateTime.of(2026, 11, 27, 14, 35, 22);
+        LocalDateTime esperada = nuevaFecha.atTime(14, 35, 22);
         assertThat(existente.getFecha()).isEqualTo(esperada);
         assertThat(resultado.fecha()).isEqualTo(esperada);
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("300.00");
@@ -495,5 +496,42 @@ class TransaccionServiceTest {
 
         assertThat(existente.getFecha()).isEqualTo(fechaOriginal);
         assertThat(resultado.fecha()).isEqualTo(fechaOriginal);
+    }
+
+    @Test
+    void crearTransaccionConFechaFuturaDebeLanzarFechaTransaccionInvalidaException() {
+        CrearTransaccionDTO dto = CrearTransaccionDTO.builder()
+                .cuentaId(UUID.randomUUID())
+                .concepto("Compra futura")
+                .importe(new BigDecimal("25.00"))
+                .tipo(TipoTransaccion.GASTO)
+                .categoria(CategoriaTransaccion.OCIO)
+                .fecha(LocalDate.now().plusDays(1))
+                .build();
+
+        assertThatThrownBy(() -> transaccionService.crearTransaccion(dto))
+                .isInstanceOf(FechaTransaccionInvalidaException.class);
+
+        verify(cuentaRepository, never()).findByIdForUpdate(any());
+        verify(transaccionRepository, never()).save(any());
+    }
+
+    @Test
+    void actualizarTransaccionConFechaFuturaDebeLanzarFechaTransaccionInvalidaException() {
+        CrearTransaccionDTO dto = CrearTransaccionDTO.builder()
+                .cuentaId(UUID.randomUUID())
+                .concepto("Movimiento futuro")
+                .importe(new BigDecimal("25.00"))
+                .tipo(TipoTransaccion.GASTO)
+                .categoria(CategoriaTransaccion.OCIO)
+                .fecha(LocalDate.now().plusDays(3))
+                .build();
+
+        assertThatThrownBy(() -> transaccionService.actualizarTransaccionDeUsuario(
+                UUID.randomUUID(), propietario.getId(), dto))
+                .isInstanceOf(FechaTransaccionInvalidaException.class);
+
+        verify(transaccionRepository, never()).findById(any());
+        verify(transaccionRepository, never()).save(any());
     }
 }
