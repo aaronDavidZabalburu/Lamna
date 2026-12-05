@@ -26,6 +26,14 @@ COPY pom.xml lombok.config ./
 RUN mvn dependency:go-offline -B
 
 COPY src ./src
+# Limpia estáticos heredados de v1 conservando css/lamna-theme.css requerido por /privacidad
+RUN rm -rf ./src/main/resources/static/js \
+           ./src/main/resources/static/manifest.json \
+           ./src/main/resources/static/sw.js \
+           ./src/main/resources/static/index.html \
+           ./src/main/resources/static/assets \
+           ./src/main/resources/static/icons \
+           ./src/main/resources/static/favicon.svg
 COPY --from=frontend-builder /frontend/dist/ ./src/main/resources/static/
 
 RUN mvn clean package -DskipTests -B

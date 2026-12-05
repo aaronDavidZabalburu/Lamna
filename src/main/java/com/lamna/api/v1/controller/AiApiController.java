@@ -32,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.ServerSentEvent;
@@ -141,6 +142,8 @@ public class AiApiController {
         String id = normalizeConversationId(conversationId);
         String email = usuario.getEmail();
         response.setHeader("X-Conversation-Id", id);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-cache, no-transform");
+        response.setHeader("X-Accel-Buffering", "no");
 
         log.debug("GET /api/v1/ai/chat/stream ({}) para {} en conversación {}", taskType, email, id);
 
