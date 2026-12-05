@@ -11,3 +11,6 @@ docker-compose*.yml
 Caddyfile
 scripts
 README.md
+frontend/node_modules
+frontend/dist
+frontend/.vite

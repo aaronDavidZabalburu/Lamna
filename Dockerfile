@@ -1,5 +1,21 @@
 # ==============================================================================
-# Stage 1: Build (multi-arquitectura x86_64 / ARM64)
+# Stage 1: Frontend Build (React + Vite + TypeScript — x86_64 / ARM64)
+# ==============================================================================
+FROM node:22-alpine AS frontend-builder
+
+WORKDIR /frontend
+
+ENV NODE_OPTIONS="--max-old-space-size=1024"
+
+# Cache de dependencias npm antes de copiar el código fuente del frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY frontend/ ./
+RUN npm run build
+
+# ==============================================================================
+# Stage 2: Backend Build (Maven + Java 21 — multi-arquitectura x86_64 / ARM64)
 # ==============================================================================
 FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
 
@@ -10,10 +26,20 @@ COPY pom.xml lombok.config ./
 RUN mvn dependency:go-offline -B
 
 COPY src ./src
+# Limpia estáticos heredados de v1 conservando css/lamna-theme.css requerido por /privacidad
+RUN rm -rf ./src/main/resources/static/js \
+           ./src/main/resources/static/manifest.json \
+           ./src/main/resources/static/sw.js \
+           ./src/main/resources/static/index.html \
+           ./src/main/resources/static/assets \
+           ./src/main/resources/static/icons \
+           ./src/main/resources/static/favicon.svg
+COPY --from=frontend-builder /frontend/dist/ ./src/main/resources/static/
+
 RUN mvn clean package -DskipTests -B
 
 # ==============================================================================
-# Stage 2: Runtime mínimo con usuario no-root y Healthcheck
+# Stage 3: Runtime mínimo con usuario no-root y Healthcheck
 # ==============================================================================
 FROM eclipse-temurin:21-jre-alpine
 

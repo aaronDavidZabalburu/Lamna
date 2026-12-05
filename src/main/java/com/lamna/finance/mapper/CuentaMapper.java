@@ -1,5 +1,6 @@
 package com.lamna.finance.mapper;
 
+import com.lamna.finance.bank.BankCatalog;
 import com.lamna.finance.dto.CrearCuentaDTO;
 import com.lamna.finance.dto.CuentaResponseDTO;
 import com.lamna.finance.entity.Cuenta;
@@ -26,6 +27,7 @@ public class CuentaMapper {
                 .nombre(dto.nombre())
                 .tipo(dto.tipo())
                 .saldo(dto.saldo() != null ? dto.saldo() : BigDecimal.ZERO)
+                .bankCode(BankCatalog.normalizeAndValidate(dto.bankCode()))
                 .usuario(usuario)
                 .build();
     }
@@ -59,6 +61,7 @@ public class CuentaMapper {
                 .nombre(cuenta.getNombre())
                 .tipo(cuenta.getTipo())
                 .saldo(cuenta.getSaldo())
+                .bankCode(cuenta.getBankCode())
                 .usuarioId(propietarioId)
                 .usuarioNombre(propietarioNombre)
                 .codigoInvitacion(cuenta.getCodigoInvitacion())

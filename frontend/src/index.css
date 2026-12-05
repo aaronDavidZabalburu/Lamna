@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-danger-container: var(--danger-container);
+  --color-on-danger-container: var(--on-danger-container);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-muted: var(--text-muted);
+
+  --font-sans: var(--font-sans);
+  --radius-card: var(--radius-card);
+  --radius-card-sm: var(--radius-card-sm);
+}
+
+/* ==========================================================================
+   Ergonomía base y fix definitivo anti-zoom en iOS Safari
+   ========================================================================== */
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--surface);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--surface);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Mínimo 16px en todos los campos de formulario para erradicar el auto-zoom de Safari iOS */
+input,
+select,
+textarea {
+  font-size: max(16px, 1rem);
+  font-family: inherit;
+  color: inherit;
+}
+
+button,
+a,
+[role='button'] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ==========================================================================
+   Utilidades de Safe Area (iPhone notch / Dynamic Island / Home indicator)
+   ========================================================================== */
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pl-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+.pr-safe {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Google Material Symbols Rounded (variable font)
+   ========================================================================== */
+
+.material-symbols-rounded {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'liga';
+  transition: font-variation-settings 180ms ease;
+}
+
+/* Superficies M3 reutilizables */
+.m3-card {
+  background-color: var(--surface-container);
+  border-radius: var(--radius-card);
+  padding: 20px;
+}
+
+.m3-card-compact {
+  background-color: var(--surface-container);
+  border-radius: var(--radius-card-sm);
+  padding: 16px;
+}
+
+.m3-pill {
+  border-radius: var(--radius-pill);
+}
+
+/* Tarjeta Hero del Balance: esmeralda sólido en claro y contenedor esmeralda profundo en oscuro */
+.hero-balance-card {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+[data-theme='dark'] .hero-balance-card {
+  background-color: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+/* Carrusel táctil horizontal sin barra de scroll visible */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

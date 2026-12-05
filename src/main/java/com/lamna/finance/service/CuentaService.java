@@ -1,5 +1,6 @@
 package com.lamna.finance.service;
 
+import com.lamna.finance.bank.BankCatalog;
 import com.lamna.finance.dto.CrearCuentaDTO;
 import com.lamna.finance.dto.CuentaResponseDTO;
 import com.lamna.finance.entity.Cuenta;
@@ -13,9 +14,11 @@ import com.lamna.finance.repository.CuentaRepository;
 import com.lamna.finance.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.util.HashSet;
 import java.util.List;
@@ -186,6 +189,72 @@ public class CuentaService {
         Cuenta cuenta = cuentaRepository.findById(cuentaId)
                 .orElseThrow(() -> new CuentaNoEncontradaException(cuentaId));
         return cuentaMapper.toResponseDTO(cuenta);
+    }
+
+    public CuentaResponseDTO obtenerCuentaDeUsuario(UUID cuentaId, UUID usuarioId) {
+        log.debug("Buscando cuenta {} para el usuario {}", cuentaId, usuarioId);
+        Cuenta cuenta = cuentaRepository.findById(cuentaId)
+                .orElseThrow(() -> new CuentaNoEncontradaException(cuentaId));
+
+        if (!esPropietario(cuenta, usuarioId) && !esMiembro(cuenta, usuarioId)) {
+            log.warn("Acceso denegado (IDOR): el usuario {} intentó consultar la cuenta {}", usuarioId, cuentaId);
+            throw new CuentaNoEncontradaException(cuentaId);
+        }
+
+        return cuentaMapper.toResponseDTO(cuenta, usuarioId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public CuentaResponseDTO actualizarCuentaDeUsuario(
+            UUID cuentaId,
+            UUID usuarioId,
+            String nombre,
+            TipoCuenta tipo,
+            BigDecimal saldo,
+            String bankCode
+    ) {
+        log.info("Solicitada actualización de cuenta {} por el usuario {}", cuentaId, usuarioId);
+        Cuenta cuenta = cuentaRepository.findByIdForUpdate(cuentaId)
+                .orElseThrow(() -> new CuentaNoEncontradaException(cuentaId));
+
+        if (!esPropietario(cuenta, usuarioId)) {
+            if (esMiembro(cuenta, usuarioId)) {
+                log.warn("Acceso denegado: el miembro {} intentó modificar la cuenta conjunta {}", usuarioId, cuentaId);
+                throw new AccessDeniedException("Solo el propietario de la cuenta puede modificarla");
+            }
+            log.warn("Acceso denegado (IDOR): el usuario {} intentó modificar la cuenta {} de otro propietario",
+                    usuarioId, cuentaId);
+            throw new CuentaNoEncontradaException(cuentaId);
+        }
+
+        String normalizedBankCode = BankCatalog.normalizeAndValidate(bankCode);
+
+        if (tipo == TipoCuenta.PERSONAL
+                && cuenta.getMiembros() != null
+                && !cuenta.getMiembros().isEmpty()) {
+            throw new CuentaCompartidaException(
+                    "No se puede cambiar a cuenta personal mientras haya otros miembros unidos");
+        }
+
+        cuenta.setNombre(nombre.trim());
+        cuenta.setTipo(tipo);
+        cuenta.setBankCode(normalizedBankCode);
+        if (saldo != null) {
+            cuenta.setSaldo(saldo);
+        }
+
+        if (tipo == TipoCuenta.CONJUNTA) {
+            if (cuenta.getCodigoInvitacion() == null || cuenta.getCodigoInvitacion().isBlank()) {
+                cuenta.setCodigoInvitacion(generarCodigoInvitacionUnico());
+            }
+        } else {
+            cuenta.setCodigoInvitacion(null);
+        }
+
+        Cuenta guardada = cuentaRepository.save(cuenta);
+        log.info("Cuenta {} actualizada correctamente por el usuario {} (bankCode={})",
+                cuentaId, usuarioId, guardada.getBankCode());
+        return cuentaMapper.toResponseDTO(guardada, usuarioId);
     }
 
     @Transactional(rollbackFor = Exception.class)

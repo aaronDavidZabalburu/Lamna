@@ -52,6 +52,9 @@ public class Cuenta {
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal saldo = BigDecimal.ZERO;
 
+    @Column(name = "bank_code", length = 40, nullable = true)
+    private String bankCode;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
