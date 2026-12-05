@@ -1,0 +1,35 @@
+{
+  "id": "/dashboard",
+  "name": "Lamna AI",
+  "short_name": "Lamna",
+  "description": "Asesor financiero personal y de pareja con inteligencia artificial.",
+  "lang": "es-ES",
+  "dir": "ltr",
+  "display": "standalone",
+  "orientation": "portrait",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "background_color": "#0E1311",
+  "theme_color": "#0E1311",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

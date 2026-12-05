@@ -1,0 +1,63 @@
+/* ==========================================================================
+   Lamna AI v2 — Material Design 3 (Google Pixel) Solid Tonal Design Tokens
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Superficies y elevación tonal */
+  --surface: #F5F7F6;
+  --surface-container: #FFFFFF;
+  --surface-container-high: #EAEFED;
+  --surface-container-highest: #DDE6E2;
+
+  /* Marca (Emerald M3) */
+  --primary: #0F6D4F;
+  --on-primary: #FFFFFF;
+  --primary-container: #D2F3E3;
+  --on-primary-container: #063827;
+
+  /* Estados semánticos */
+  --danger: #BA1A1A;
+  --on-danger: #FFFFFF;
+  --danger-container: #FFDAD6;
+  --on-danger-container: #410002;
+
+  /* Tipografía */
+  --text-primary: #111815;
+  --text-muted: #5A6660;
+
+  /* Geometría Material 3 */
+  --radius-card: 24px;
+  --radius-card-sm: 20px;
+  --radius-pill: 9999px;
+
+  /* Tipografía base */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Superficies y elevación tonal */
+  --surface: #0E1311;
+  --surface-container: #161E1B;
+  --surface-container-high: #1F2A26;
+  --surface-container-highest: #283631;
+
+  /* Marca (Emerald M3 Dark) */
+  --primary: #74E0B0;
+  --on-primary: #003825;
+  --primary-container: #153D2E;
+  --on-primary-container: #C5F5DF;
+
+  /* Estados semánticos */
+  --danger: #FFB4AB;
+  --on-danger: #690005;
+  --danger-container: #690005;
+  --on-danger-container: #FFDAD6;
+
+  /* Tipografía */
+  --text-primary: #ECF3EF;
+  --text-muted: #93A39B;
+}

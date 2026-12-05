@@ -79,6 +79,14 @@ volumes/
 backups/
 
 # =========================
+# Frontend (Vite + React)
+# =========================
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+# =========================
 # Sistema Operativo
 # =========================
 .DS_Store
