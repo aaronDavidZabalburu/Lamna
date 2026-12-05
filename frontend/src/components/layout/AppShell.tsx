@@ -1,9 +1,27 @@
-import { useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Icon } from '@/components/ui/Icon';
 import { useTheme } from '@/context/ThemeContext';
-import { QuickActionSheet } from './QuickActionSheet';
+import {
+  QuickActionSheet,
+  type QuickActionMode,
+  type QuickActionPrefill,
+} from './QuickActionSheet';
+
+interface QuickActionContextValue {
+  openQuickAction: (mode?: QuickActionMode, prefill?: QuickActionPrefill | null) => void;
+}
+
+const QuickActionContext = createContext<QuickActionContextValue | null>(null);
+
+export function useQuickAction(): QuickActionContextValue {
+  const ctx = useContext(QuickActionContext);
+  if (!ctx) {
+    throw new Error('useQuickAction debe utilizarse dentro de <AppShell>');
+  }
+  return ctx;
+}
 
 interface NavDestination {
   to: string;
@@ -95,7 +113,27 @@ function DesktopNavItem({ item }: { item: NavDestination }) {
 
 export function AppShell() {
   const [quickActionOpen, setQuickActionOpen] = useState(false);
+  const [quickActionMode, setQuickActionMode] = useState<QuickActionMode>('GASTO');
+  const [quickActionPrefill, setQuickActionPrefill] = useState<QuickActionPrefill | null>(null);
   const { mode, resolvedTheme, cycleMode } = useTheme();
+
+  const openQuickAction = useCallback(
+    (nextMode: QuickActionMode = 'GASTO', prefill: QuickActionPrefill | null = null) => {
+      setQuickActionMode(prefill?.mode ?? nextMode);
+      setQuickActionPrefill(prefill);
+      setQuickActionOpen(true);
+    },
+    [],
+  );
+
+  const handleOpenChange = useCallback((open: boolean) => {
+    setQuickActionOpen(open);
+    if (!open) {
+      setQuickActionPrefill(null);
+    }
+  }, []);
+
+  const contextValue = useMemo(() => ({ openQuickAction }), [openQuickAction]);
 
   const themeLabel =
     mode === 'system'
@@ -107,100 +145,101 @@ export function AppShell() {
   const themeIcon = mode === 'system' ? 'contrast' : mode === 'dark' ? 'dark_mode' : 'light_mode';
 
   return (
-    <div className="min-h-dvh w-full overflow-x-hidden bg-surface text-text-primary">
-      {/* Sidebar / Navigation Rail fijo en escritorio (>= 768px) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col justify-between bg-surface-container px-4 py-6 md:flex">
-        <div className="flex flex-col gap-6">
-          {/* Identidad de marca */}
-          <NavLink to="/dashboard" className="flex items-center gap-3 px-2">
-            <img
-              src="/icons/logo-transparente.svg"
-              alt="Lamna"
-              width={34}
-              height={34}
-              className="h-8.5 w-8.5"
-            />
-            <span className="text-xl font-bold tracking-tight">Lamna</span>
-          </NavLink>
+    <QuickActionContext.Provider value={contextValue}>
+      <div className="min-h-dvh w-full overflow-x-hidden bg-surface text-text-primary">
+        {/* Sidebar / Navigation Rail fijo en escritorio (>= 768px) */}
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col justify-between bg-surface-container px-4 py-6 md:flex">
+          <div className="flex flex-col gap-6">
+            <NavLink to="/dashboard" className="flex items-center gap-3 px-2">
+              <img
+                src="/icons/logo-transparente.svg"
+                alt="Lamna"
+                width={34}
+                height={34}
+                className="h-8.5 w-8.5"
+              />
+              <span className="text-xl font-bold tracking-tight">Lamna</span>
+            </NavLink>
 
-          {/* CTA principal pill */}
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.97 }}
-            onClick={() => setQuickActionOpen(true)}
-            className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95"
-          >
-            <Icon name="add" size={20} />
-            <span>Nuevo movimiento</span>
-          </motion.button>
-
-          {/* Destinos principales */}
-          <nav aria-label="Navegación principal" className="flex flex-col gap-1">
-            {DESKTOP_MAIN_TABS.map((item) => (
-              <DesktopNavItem key={item.to} item={item} />
-            ))}
-          </nav>
-
-          {/* Destinos secundarios (Cuentas y Perfil) */}
-          <div className="flex flex-col gap-1 pt-2">
-            <span className="px-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Tu espacio
-            </span>
-            {DESKTOP_SECONDARY_TABS.map((item) => (
-              <DesktopNavItem key={item.to} item={item} />
-            ))}
-          </div>
-        </div>
-
-        {/* Selector de tema en el pie del sidebar */}
-        <button
-          type="button"
-          onClick={cycleMode}
-          className="flex w-full cursor-pointer items-center gap-3 rounded-full bg-surface-container-high px-4 py-2.5 text-left text-xs font-semibold text-text-primary transition-colors hover:bg-surface-container-highest"
-        >
-          <Icon name={themeIcon} size={18} className="text-primary" />
-          <span className="truncate">{themeLabel}</span>
-        </button>
-      </aside>
-
-      {/* Contenido principal */}
-      <main className="min-h-dvh w-full pt-safe pb-28 md:pl-64 md:pb-10">
-        <div className="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 md:py-8">
-          <Outlet />
-        </div>
-      </main>
-
-      {/* Bottom Navigation Bar fija en móvil (< 768px) con 5 ranuras y FAB central */}
-      <nav
-        aria-label="Navegación inferior"
-        className="fixed inset-x-0 bottom-0 z-40 bg-surface-container pb-safe md:hidden"
-      >
-        <div className="mx-auto grid h-17 max-w-md grid-cols-5 items-center px-2">
-          {MOBILE_LEFT_TABS.map((item) => (
-            <MobileTabItem key={item.to} item={item} />
-          ))}
-
-          {/* Ranura central: FAB elevado + */}
-          <div className="flex items-center justify-center">
             <motion.button
               type="button"
-              whileTap={{ scale: 0.9 }}
-              onClick={() => setQuickActionOpen(true)}
-              aria-label="Nueva operación rápida"
-              className="-mt-6 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary ring-4 ring-surface"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => openQuickAction('GASTO')}
+              className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95"
             >
-              <Icon name="add" size={28} weight={600} />
+              <Icon name="add" size={20} />
+              <span>Nuevo movimiento</span>
             </motion.button>
+
+            <nav aria-label="Navegación principal" className="flex flex-col gap-1">
+              {DESKTOP_MAIN_TABS.map((item) => (
+                <DesktopNavItem key={item.to} item={item} />
+              ))}
+            </nav>
+
+            <div className="flex flex-col gap-1 pt-2">
+              <span className="px-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                Tu espacio
+              </span>
+              {DESKTOP_SECONDARY_TABS.map((item) => (
+                <DesktopNavItem key={item.to} item={item} />
+              ))}
+            </div>
           </div>
 
-          {MOBILE_RIGHT_TABS.map((item) => (
-            <MobileTabItem key={item.to} item={item} />
-          ))}
-        </div>
-      </nav>
+          <button
+            type="button"
+            onClick={cycleMode}
+            className="flex w-full cursor-pointer items-center gap-3 rounded-full bg-surface-container-high px-4 py-2.5 text-left text-xs font-semibold text-text-primary transition-colors hover:bg-surface-container-highest"
+          >
+            <Icon name={themeIcon} size={18} className="text-primary" />
+            <span className="truncate">{themeLabel}</span>
+          </button>
+        </aside>
 
-      {/* Bottom Sheet vaul de Acción Rápida */}
-      <QuickActionSheet open={quickActionOpen} onOpenChange={setQuickActionOpen} />
-    </div>
+        {/* Contenido principal */}
+        <main className="min-h-dvh w-full pt-safe pb-28 md:pl-64 md:pb-10">
+          <div className="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 md:py-8">
+            <Outlet />
+          </div>
+        </main>
+
+        {/* Bottom Navigation Bar fija en móvil (< 768px) con 5 ranuras y FAB central */}
+        <nav
+          aria-label="Navegación inferior"
+          className="fixed inset-x-0 bottom-0 z-40 bg-surface-container pb-safe md:hidden"
+        >
+          <div className="mx-auto grid h-17 max-w-md grid-cols-5 items-center px-2">
+            {MOBILE_LEFT_TABS.map((item) => (
+              <MobileTabItem key={item.to} item={item} />
+            ))}
+
+            <div className="flex items-center justify-center">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                onClick={() => openQuickAction('GASTO')}
+                aria-label="Nueva operación rápida"
+                className="-mt-6 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary ring-4 ring-surface"
+              >
+                <Icon name="add" size={28} weight={600} />
+              </motion.button>
+            </div>
+
+            {MOBILE_RIGHT_TABS.map((item) => (
+              <MobileTabItem key={item.to} item={item} />
+            ))}
+          </div>
+        </nav>
+
+        {/* Bottom Sheet vaul de Acción Rápida */}
+        <QuickActionSheet
+          open={quickActionOpen}
+          onOpenChange={handleOpenChange}
+          initialMode={quickActionMode}
+          prefill={quickActionPrefill}
+        />
+      </div>
+    </QuickActionContext.Provider>
   );
 }

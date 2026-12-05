@@ -10,6 +10,52 @@ const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('es-ES', {
   month: 'short',
 });
 
+const GROUP_DATE_FORMATTER = new Intl.DateTimeFormat('es-ES', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+export function todayIsoDate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function extractIsoDate(isoDateTime?: string | null): string {
+  if (!isoDateTime) {
+    return todayIsoDate();
+  }
+  return isoDateTime.slice(0, 10);
+}
+
+export function parseDecimalAmount(raw: string): number {
+  const cleaned = raw.replace(/\s+/g, '').replace(',', '.');
+  const value = Number.parseFloat(cleaned);
+  return Number.isFinite(value) ? value : Number.NaN;
+}
+
+export function formatDayGroupLabel(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return isoDate;
+  }
+  const target = new Date(parts[0], parts[1] - 1, parts[2]);
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((todayStart.getTime() - target.getTime()) / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) {
+    return 'Hoy';
+  }
+  if (diffDays === 1) {
+    return 'Ayer';
+  }
+  return GROUP_DATE_FORMATTER.format(target);
+}
+
 export function formatCurrency(amount: number, hide = false): string {
   if (hide) {
     return '•••• €';
