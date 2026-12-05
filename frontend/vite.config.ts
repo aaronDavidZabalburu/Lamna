@@ -25,6 +25,11 @@ export default defineConfig({
       '/login': {
         target: 'http://localhost:8080',
         changeOrigin: false,
+        bypass(req) {
+          if (req.url === '/login' || req.url?.startsWith('/login?')) {
+            return '/index.html';
+          }
+        },
       },
     },
   },

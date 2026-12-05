@@ -1,0 +1,206 @@
+import { useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { motion } from 'motion/react';
+import { Icon } from '@/components/ui/Icon';
+import { useTheme } from '@/context/ThemeContext';
+import { QuickActionSheet } from './QuickActionSheet';
+
+interface NavDestination {
+  to: string;
+  label: string;
+  icon: string;
+}
+
+const MOBILE_LEFT_TABS: NavDestination[] = [
+  { to: '/dashboard', label: 'Inicio', icon: 'home' },
+  { to: '/transactions', label: 'Movimientos', icon: 'receipt_long' },
+];
+
+const MOBILE_RIGHT_TABS: NavDestination[] = [
+  { to: '/analytics', label: 'Análisis', icon: 'bar_chart' },
+  { to: '/ai', label: 'IA', icon: 'auto_awesome' },
+];
+
+const DESKTOP_MAIN_TABS: NavDestination[] = [
+  { to: '/dashboard', label: 'Inicio', icon: 'home' },
+  { to: '/transactions', label: 'Movimientos', icon: 'receipt_long' },
+  { to: '/analytics', label: 'Análisis', icon: 'bar_chart' },
+  { to: '/ai', label: 'Asistente IA', icon: 'auto_awesome' },
+];
+
+const DESKTOP_SECONDARY_TABS: NavDestination[] = [
+  { to: '/accounts', label: 'Cuentas', icon: 'account_balance' },
+  { to: '/profile', label: 'Perfil', icon: 'person' },
+];
+
+function MobileTabItem({ item }: { item: NavDestination }) {
+  const { pathname } = useLocation();
+  const isActive = pathname === item.to;
+
+  return (
+    <NavLink
+      to={item.to}
+      aria-current={isActive ? 'page' : undefined}
+      className="flex flex-1 flex-col items-center justify-center gap-1 py-2 text-center"
+    >
+      <span className="relative flex h-8 w-14 items-center justify-center">
+        {isActive && (
+          <motion.span
+            layoutId="bottom-nav-pill"
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            className="absolute inset-0 rounded-full bg-primary-container"
+          />
+        )}
+        <Icon
+          name={item.icon}
+          filled={isActive}
+          size={22}
+          className={`relative z-10 transition-colors ${
+            isActive ? 'text-on-primary-container' : 'text-text-muted'
+          }`}
+        />
+      </span>
+      <span
+        className={`text-[11px] leading-none transition-colors ${
+          isActive ? 'font-bold text-text-primary' : 'font-medium text-text-muted'
+        }`}
+      >
+        {item.label}
+      </span>
+    </NavLink>
+  );
+}
+
+function DesktopNavItem({ item }: { item: NavDestination }) {
+  return (
+    <NavLink
+      to={item.to}
+      className={({ isActive }) =>
+        `flex items-center gap-3 rounded-full px-4 py-3 text-sm transition-colors ${
+          isActive
+            ? 'bg-primary-container font-bold text-on-primary-container'
+            : 'font-medium text-text-muted hover:bg-surface-container-high hover:text-text-primary'
+        }`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <Icon name={item.icon} filled={isActive} size={21} />
+          <span>{item.label}</span>
+        </>
+      )}
+    </NavLink>
+  );
+}
+
+export function AppShell() {
+  const [quickActionOpen, setQuickActionOpen] = useState(false);
+  const { mode, resolvedTheme, cycleMode } = useTheme();
+
+  const themeLabel =
+    mode === 'system'
+      ? `Tema: Sistema (${resolvedTheme === 'dark' ? 'Oscuro' : 'Claro'})`
+      : mode === 'dark'
+        ? 'Tema: Oscuro'
+        : 'Tema: Claro';
+
+  const themeIcon = mode === 'system' ? 'contrast' : mode === 'dark' ? 'dark_mode' : 'light_mode';
+
+  return (
+    <div className="min-h-dvh w-full overflow-x-hidden bg-surface text-text-primary">
+      {/* Sidebar / Navigation Rail fijo en escritorio (>= 768px) */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col justify-between bg-surface-container px-4 py-6 md:flex">
+        <div className="flex flex-col gap-6">
+          {/* Identidad de marca */}
+          <NavLink to="/dashboard" className="flex items-center gap-3 px-2">
+            <img
+              src="/icons/logo-transparente.svg"
+              alt="Lamna"
+              width={34}
+              height={34}
+              className="h-8.5 w-8.5"
+            />
+            <span className="text-xl font-bold tracking-tight">Lamna</span>
+          </NavLink>
+
+          {/* CTA principal pill */}
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            onClick={() => setQuickActionOpen(true)}
+            className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95"
+          >
+            <Icon name="add" size={20} />
+            <span>Nuevo movimiento</span>
+          </motion.button>
+
+          {/* Destinos principales */}
+          <nav aria-label="Navegación principal" className="flex flex-col gap-1">
+            {DESKTOP_MAIN_TABS.map((item) => (
+              <DesktopNavItem key={item.to} item={item} />
+            ))}
+          </nav>
+
+          {/* Destinos secundarios (Cuentas y Perfil) */}
+          <div className="flex flex-col gap-1 pt-2">
+            <span className="px-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              Tu espacio
+            </span>
+            {DESKTOP_SECONDARY_TABS.map((item) => (
+              <DesktopNavItem key={item.to} item={item} />
+            ))}
+          </div>
+        </div>
+
+        {/* Selector de tema en el pie del sidebar */}
+        <button
+          type="button"
+          onClick={cycleMode}
+          className="flex w-full cursor-pointer items-center gap-3 rounded-full bg-surface-container-high px-4 py-2.5 text-left text-xs font-semibold text-text-primary transition-colors hover:bg-surface-container-highest"
+        >
+          <Icon name={themeIcon} size={18} className="text-primary" />
+          <span className="truncate">{themeLabel}</span>
+        </button>
+      </aside>
+
+      {/* Contenido principal */}
+      <main className="min-h-dvh w-full pt-safe pb-28 md:pl-64 md:pb-10">
+        <div className="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 md:py-8">
+          <Outlet />
+        </div>
+      </main>
+
+      {/* Bottom Navigation Bar fija en móvil (< 768px) con 5 ranuras y FAB central */}
+      <nav
+        aria-label="Navegación inferior"
+        className="fixed inset-x-0 bottom-0 z-40 bg-surface-container pb-safe md:hidden"
+      >
+        <div className="mx-auto grid h-17 max-w-md grid-cols-5 items-center px-2">
+          {MOBILE_LEFT_TABS.map((item) => (
+            <MobileTabItem key={item.to} item={item} />
+          ))}
+
+          {/* Ranura central: FAB elevado + */}
+          <div className="flex items-center justify-center">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              onClick={() => setQuickActionOpen(true)}
+              aria-label="Nueva operación rápida"
+              className="-mt-6 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary ring-4 ring-surface"
+            >
+              <Icon name="add" size={28} weight={600} />
+            </motion.button>
+          </div>
+
+          {MOBILE_RIGHT_TABS.map((item) => (
+            <MobileTabItem key={item.to} item={item} />
+          ))}
+        </div>
+      </nav>
+
+      {/* Bottom Sheet vaul de Acción Rápida */}
+      <QuickActionSheet open={quickActionOpen} onOpenChange={setQuickActionOpen} />
+    </div>
+  );
+}

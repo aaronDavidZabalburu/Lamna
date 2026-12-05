@@ -40,6 +40,7 @@ import com.lamna.finance.service.TransaccionProgramadaService;
 import com.lamna.finance.service.TransaccionService;
 import com.lamna.shared.InfoController;
 import com.lamna.shared.PrivacidadController;
+import com.lamna.shared.SpaForwardController;
 import com.lamna.shared.exception.ErrorResponseDTO;
 import com.lamna.shared.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,8 +55,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
@@ -107,6 +114,7 @@ class ApiV1BackendUnitTest {
         List<Class<?>> allControllers = List.of(
                 DashboardController.class,
                 PrivacidadController.class,
+                SpaForwardController.class,
                 InfoController.class,
                 FinanzasApiController.class,
                 AnalisisController.class,
@@ -158,6 +166,14 @@ class ApiV1BackendUnitTest {
 
         assertThat(duplicates).isEmpty();
         assertThat(seenMappings).contains(
+                "GET /",
+                "GET /login",
+                "GET /dashboard",
+                "GET /transactions",
+                "GET /analytics",
+                "GET /ai",
+                "GET /accounts",
+                "GET /profile",
                 "GET /api/v1/auth/me",
                 "POST /api/v1/auth/logout",
                 "GET /api/v1/banks",
@@ -177,6 +193,17 @@ class ApiV1BackendUnitTest {
                 "POST /api/v1/ai/documents/analyze",
                 "GET /api/v1/ai/conversations"
         );
+    }
+
+    @Test
+    void spaForwardControllerDebeResponder200YReenviarAIndexHtmlEnLoginYRutasSpa() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new SpaForwardController()).build();
+
+        for (String route : List.of("/", "/login", "/dashboard", "/transactions", "/analytics", "/ai", "/accounts", "/profile")) {
+            mockMvc.perform(get(route))
+                    .andExpect(status().isOk())
+                    .andExpect(forwardedUrl("/index.html"));
+        }
     }
 
     @Test
