@@ -23,6 +23,9 @@ public record CrearCuentaDTO(
         @PositiveOrZero(message = "El saldo inicial no puede ser negativo")
         BigDecimal saldo,
 
-        UUID usuarioId
+        UUID usuarioId,
+
+        @Size(max = 40, message = "El código de banco no puede superar los 40 caracteres")
+        String bankCode
 ) {
 }

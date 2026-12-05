@@ -23,6 +23,8 @@ public record CuentaResponseDTO(
         @NotNull
         BigDecimal saldo,
 
+        String bankCode,
+
         UUID usuarioId,
 
         String usuarioNombre,
