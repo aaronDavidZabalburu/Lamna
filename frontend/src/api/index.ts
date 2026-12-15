@@ -8,3 +8,4 @@ export { transactionsApi } from './transactions';
 export { analyticsApi } from './analytics';
 export { categoriesApi } from './categories';
 export { aiApi, type AiStreamOptions, type AnalyzeDocumentPayload } from './ai';
+export { recurringApi } from './recurring';
