@@ -285,3 +285,23 @@ export interface BudgetResponse {
   spentThisMonth: number;
   percentUsed: number;
 }
+
+export interface GoalResponse {
+  id: string;
+  name: string;
+  icon: string;
+  colorHex: string;
+  targetAmount: number;
+  savedAmount: number;
+  targetDate: string | null;
+  percentSaved: number;
+}
+
+export interface CreateGoalRequest {
+  name: string;
+  icon?: string;
+  colorHex?: string;
+  targetAmount: number;
+  savedAmount?: number;
+  targetDate?: string | null;
+}

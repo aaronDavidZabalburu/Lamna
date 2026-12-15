@@ -9,6 +9,7 @@ import com.lamna.finance.exception.CuentaCompartidaException;
 import com.lamna.finance.exception.CuentaNoEncontradaException;
 import com.lamna.finance.exception.DocumentoInvalidoException;
 import com.lamna.finance.exception.FechaTransaccionInvalidaException;
+import com.lamna.finance.exception.MetaNoEncontradaException;
 import com.lamna.finance.exception.SaldoInsuficienteException;
 import com.lamna.finance.exception.TransaccionNoEncontradaException;
 import com.lamna.finance.exception.UsuarioNoEncontradoException;
@@ -73,6 +74,7 @@ public class GlobalExceptionHandler {
             case UsuarioNoEncontradoException ignored -> HttpStatus.NOT_FOUND;
             case ConversacionNoEncontradaException ignored -> HttpStatus.NOT_FOUND;
             case CategoriaNoEncontradaException ignored -> HttpStatus.NOT_FOUND;
+            case MetaNoEncontradaException ignored -> HttpStatus.NOT_FOUND;
             case SaldoInsuficienteException ignored -> HttpStatus.BAD_REQUEST;
             case FechaTransaccionInvalidaException ignored -> HttpStatus.BAD_REQUEST;
             case CategoriaInvalidaException ignored -> HttpStatus.BAD_REQUEST;

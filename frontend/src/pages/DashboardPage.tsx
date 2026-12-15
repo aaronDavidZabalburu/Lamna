@@ -15,6 +15,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { usePrivacy } from '@/context/PrivacyContext';
+import { GoalsCard } from '@/components/goals/GoalsCard';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useBackExitGuard } from '@/hooks/useBackExitGuard';
@@ -516,6 +517,8 @@ export function DashboardPage() {
                 <AccionesRapidas />
 
                 <ComoVoyCard data={data} hideBalances={hideBalances} />
+
+                <GoalsCard />
 
                 {/* Resumen rápido del mes */}
                 <section className="grid grid-cols-2 gap-3.5 sm:gap-4">
