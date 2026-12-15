@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Drawer } from 'vaul';
-import { accountsApi, ApiError, categoriesApi, transactionsApi } from '@/api';
+import { accountsApi, aiApi, ApiError, categoriesApi, transactionsApi } from '@/api';
 import { Icon } from '@/components/ui/Icon';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { formatCurrency } from '@/utils/formatters';
@@ -21,33 +21,50 @@ interface PreviewRow extends ParsedMovement {
   duplicate: boolean;
 }
 
-/** Sugerencias de categoría por palabras clave frecuentes en extractos. */
-const KEYWORD_CATEGORIES: [RegExp, string][] = [
-  [/mercadona|eroski|carrefour|lidl|aldi|alcampo|dia\b|supermercado|panaderia|panadería/i, 'ALIMENTACION'],
-  [/restaurante|bar\b|cafeteria|cafetería|cena|comida|glovo|uber eats|just eat|mcdonald|burger/i, 'RESTAURANTES'],
-  [/gasolina|repsol|cepsa|bp\b|shell|parking|peaje|metro|autobus|autobús|renfe|taxi|uber|cabify/i, 'TRANSPORTE'],
-  [/netflix|spotify|hbo|disney|amazon prime|youtube|google\*|apple|playstation|xbox|steam/i, 'SUSCRIPCIONES'],
-  [/farmacia|clinica|clínica|dentista|medico|médico|hospital/i, 'SALUD'],
-  [/alquiler|hipoteca|comunidad|iberdrola|endesa|naturgy|movistar|vodafone|orange|jazztel|digi/i, 'HOGAR'],
-  [/nomina|nómina|salario/i, 'NOMINA'],
-  [/gimnasio|gym|deporte/i, 'DEPORTE'],
-  [/amazon|zara|bershka|pull|shein|aliexpress|ikea|leroy|decathlon/i, 'COMPRAS'],
+/** Reglas: patrón en el concepto -> patrón en el nombre/clave de la categoría. */
+const KEYWORD_CATEGORIES: [RegExp, RegExp][] = [
+  [/mercadona|eroski|carrefour|lidl|aldi|alcampo|supermercado|panaderia|panadería|alimentacion|alimentación/i, /supermercado|alimentacion|comida|compra semanal/i],
+  [/restaurante|cafeteria|cafetería|cena|glovo|uber eats|just eat|mcdonald|burger|aramark|bar\b|bares|kebab|pizza/i, /restaurante|bares|bar\b|comer fuera|ocio gastronomico/i],
+  [/gasolina|repsol|cepsa|parking|peaje|metro|autobus|autobús|renfe|taxi|uber|cabify|transporte/i, /transporte|coche|gasolina/i],
+  [/netflix|spotify|hbo|disney|amazon prime|youtube|google\*|apple|playstation|xbox|steam|suscripcion|suscripción/i, /suscripcion|streaming/i],
+  [/farmacia|clinica|clínica|dentista|medico|médico|hospital|salud/i, /salud|farmacia/i],
+  [/alquiler|hipoteca|comunidad|iberdrola|endesa|naturgy|movistar|vodafone|orange|jazztel|digi|luz|agua|internet/i, /hogar|vivienda|alquiler|facturas/i],
+  [/nomina|nómina|salario/i, /nomina|ingreso|salario/i],
+  [/gimnasio|gym|deporte|decathlon/i, /deporte|gimnasio|gym/i],
+  [/peluqueria|peluquería|unas|uñas|pelo|barberia|barbería|estetica|estética/i, /cuidado personal|belleza|peluqueria/i],
+  [/amazon|zara|bershka|pull|shein|aliexpress|ikea|leroy|compras|galerias|galerías|tienda/i, /compras|ropa|tienda/i],
+  [/bizum|transferencia|traspaso/i, /transferencia|bizum|traspaso/i],
 ];
+
+function normalize(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
 
 function suggestCategory(
   concept: string,
   history: { concept: string; category: string }[],
-  validKeys: Set<string>,
+  categories: { key: string; name: string }[],
 ): string {
-  const key = concept.toLowerCase();
-  const fromHistory = history.find((t) =>
-    key.includes(t.concept.trim().toLowerCase().split('·')[0].trim()),
-  );
+  const validKeys = new Set(categories.map((c) => c.key));
+  const key = normalize(concept);
+  const fromHistory = history.find((t) => {
+    const known = normalize(t.concept).split('·')[0].trim();
+    return known.length >= 3 && key.includes(known);
+  });
   if (fromHistory && validKeys.has(fromHistory.category)) return fromHistory.category;
-  for (const [pattern, category] of KEYWORD_CATEGORIES) {
-    if (pattern.test(concept) && validKeys.has(category)) return category;
+
+  for (const [conceptPattern, categoryPattern] of KEYWORD_CATEGORIES) {
+    if (!conceptPattern.test(concept)) continue;
+    const match = categories.find(
+      (c) => categoryPattern.test(normalize(c.name)) || categoryPattern.test(normalize(c.key)),
+    );
+    if (match) return match.key;
   }
-  return validKeys.has('OTROS') ? 'OTROS' : [...validKeys][0] ?? 'OTROS';
+  const otros = categories.find((c) => normalize(c.name) === 'otros' || c.key === 'OTROS');
+  return otros?.key ?? categories[0]?.key ?? 'OTROS';
 }
 
 /**
@@ -110,7 +127,9 @@ export function ImportSheet({ open, onOpenChange }: ImportSheetProps) {
         setRows([]);
         return;
       }
-      const validKeys = new Set(categories.map((c) => c.key));
+      const otrosKey =
+        categories.find((c) => normalize(c.name) === 'otros' || c.key === 'OTROS')?.key ??
+        'OTROS';
       const history = historyQuery.data?.content ?? [];
       const existing = new Set(
         history.map(
@@ -126,19 +145,65 @@ export function ImportSheet({ open, onOpenChange }: ImportSheetProps) {
           return {
             ...m,
             key: `${i}-${m.date}-${m.amount}`,
-            category: suggestCategory(m.concept, history, validKeys),
+            category: suggestCategory(m.concept, history, categories),
             selected: !duplicate,
             duplicate,
           };
         }),
       );
       toast.success(`${movements.length} movimientos detectados`);
+      void categorizeWithAi(movements, otrosKey);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'No se pudo leer el archivo');
       setRows([]);
     } finally {
       setParsing(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const [aiCategorizing, setAiCategorizing] = useState(false);
+
+  // Los que las reglas locales no resuelven se categorizan solos con la IA,
+  // agrupando por concepto para no repetir llamadas.
+  const categorizeWithAi = async (movements: ParsedMovement[], otrosKey: string) => {
+    const pending = new Map<string, ParsedMovement>();
+    for (const m of movements) {
+      if (suggestCategory(m.concept, historyQuery.data?.content ?? [], categories) === otrosKey) {
+        pending.set(m.concept.toLowerCase(), m);
+      }
+    }
+    if (pending.size === 0) return;
+    setAiCategorizing(true);
+    try {
+      const validKeys = new Set(categories.map((c) => c.key));
+      const results = await Promise.allSettled(
+        [...pending.values()].map(async (m) => {
+          const res = await aiApi.categorize({
+            concept: m.concept,
+            type: m.amount >= 0 ? 'INGRESO' : 'GASTO',
+          });
+          return { concept: m.concept.toLowerCase(), category: res.category };
+        }),
+      );
+      const byConcept = new Map<string, string>();
+      for (const result of results) {
+        if (result.status === 'fulfilled' && validKeys.has(result.value.category)) {
+          byConcept.set(result.value.concept, result.value.category);
+        }
+      }
+      if (byConcept.size > 0) {
+        setRows((prev) =>
+          prev.map((r) =>
+            r.category === otrosKey && byConcept.has(r.concept.toLowerCase())
+              ? { ...r, category: byConcept.get(r.concept.toLowerCase())! }
+              : r,
+          ),
+        );
+        toast.success(`IA: ${byConcept.size} conceptos categorizados automáticamente`);
+      }
+    } finally {
+      setAiCategorizing(false);
     }
   };
 
@@ -261,7 +326,8 @@ export function ImportSheet({ open, onOpenChange }: ImportSheetProps) {
 
                 <div className="mt-4 flex items-center justify-between px-1">
                   <p className="text-xs font-semibold text-text-muted">
-                    {selectedRows.length} de {rows.length} seleccionados ·{' '}
+                    {selectedRows.length} de {rows.length} seleccionados
+                    {aiCategorizing && ' · categorizando con IA…'}{' '}
                     <span className="tabular-nums">
                       {formatCurrency(selectedTotal, hideBalances)}
                     </span>
