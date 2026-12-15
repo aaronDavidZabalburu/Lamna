@@ -195,6 +195,32 @@ export function QuickActionSheet({
     }
   };
 
+  // Crear categoría sin salir del selector
+  const [showNewCategory, setShowNewCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryColor, setNewCategoryColor] = useState('#6D28D9');
+  const [newCategoryIcon, setNewCategoryIcon] = useState('shopping_cart');
+  const availableIcons = categoriesQuery.data?.availableIcons ?? [];
+
+  const createCategoryMutation = useMutation({
+    mutationFn: () =>
+      categoriesApi.create({
+        name: newCategoryName.trim(),
+        icon: newCategoryIcon,
+        colorHex: newCategoryColor,
+      }),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: ['categories'] });
+      setCategory(created.key);
+      setShowNewCategory(false);
+      setNewCategoryName('');
+      toast.success(`Categoría "${created.name}" creada y seleccionada`);
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : 'No se pudo crear la categoría');
+    },
+  });
+
   const categorizeMutation = useMutation({
     mutationFn: () =>
       aiApi.categorize({
@@ -576,7 +602,87 @@ export function QuickActionSheet({
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      onClick={() => setShowNewCategory((v) => !v)}
+                      className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-dashed px-3.5 py-2 text-xs font-semibold transition-colors ${
+                        showNewCategory
+                          ? 'border-primary bg-primary-container text-on-primary-container'
+                          : 'border-text-muted/40 text-text-muted hover:text-text-primary'
+                      }`}
+                    >
+                      <Icon name="add" size={15} />
+                      <span>Nueva</span>
+                    </button>
                   </div>
+
+                  {showNewCategory && (
+                    <div className="flex flex-col gap-3 rounded-[20px] bg-surface-container-high p-4">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
+                          style={{ backgroundColor: newCategoryColor }}
+                        >
+                          <Icon name={newCategoryIcon} filled size={20} />
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          autoFocus
+                          placeholder="Nombre de la categoría…"
+                          value={newCategoryName}
+                          onChange={(e) => setNewCategoryName(e.target.value)}
+                          className="min-w-0 flex-1 rounded-full bg-surface-container px-4 py-2.5 text-base text-text-primary outline-none placeholder:text-text-muted"
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {['#6D28D9', '#38BDF8', '#2DD4BF', '#A78BFA', '#34D399', '#F472B6', '#FBBF24', '#FB7185'].map(
+                          (color) => (
+                            <button
+                              key={color}
+                              type="button"
+                              aria-label={`Color ${color}`}
+                              onClick={() => setNewCategoryColor(color)}
+                              className={`h-8 w-8 cursor-pointer rounded-full transition-transform ${
+                                newCategoryColor === color ? 'scale-110 ring-2 ring-text-primary/60 ring-offset-2 ring-offset-surface-container-high' : ''
+                              }`}
+                              style={{ backgroundColor: color }}
+                            />
+                          ),
+                        )}
+                      </div>
+                      {availableIcons.length > 0 && (
+                        <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5">
+                          {availableIcons.map((iconName) => (
+                            <button
+                              key={iconName}
+                              type="button"
+                              aria-label={`Icono ${iconName}`}
+                              onClick={() => setNewCategoryIcon(iconName)}
+                              className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                                newCategoryIcon === iconName
+                                  ? 'bg-primary text-on-primary'
+                                  : 'bg-surface-container text-text-muted hover:text-text-primary'
+                              }`}
+                            >
+                              <Icon name={iconName} filled={newCategoryIcon === iconName} size={19} />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        disabled={!newCategoryName.trim() || createCategoryMutation.isPending}
+                        onClick={() => createCategoryMutation.mutate()}
+                        className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 disabled:opacity-50"
+                      >
+                        <Icon name="add" size={18} />
+                        <span>
+                          {createCategoryMutation.isPending ? 'Creando…' : 'Crear y seleccionar'}
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Selector de Fecha */}
