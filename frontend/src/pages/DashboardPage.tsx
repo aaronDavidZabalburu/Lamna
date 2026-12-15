@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { analyticsApi, banksApi, categoriesApi, dashboardApi, recurringApi, type AccountResponse, type BankInfo, type DashboardResponse, type TransactionResponse } from '@/api';
+import { analyticsApi, banksApi, categoriesApi, dashboardApi, recurringApi, type BankInfo, type DashboardResponse, type TransactionResponse } from '@/api';
 import { BankLogo } from '@/components/bank/BankLogo';
 import { BackExitDialog } from '@/components/layout/BackExitDialog';
 import { useQuickAction } from '@/components/layout/AppShell';
@@ -221,57 +221,6 @@ function TransactionRow({
 }
 
 /**
- * Tarjetas de tus cuentas asomando en abanico por el borde derecho de la
- * cabecera oscura, con el color de marca de cada banco.
- */
-function AbanicoCuentas({
-  accounts,
-  bankMap,
-}: {
-  accounts: AccountResponse[];
-  bankMap: Map<string, BankInfo>;
-}) {
-  const coloresReserva = ['#B4F034', '#2DD4BF', '#38BDF8'];
-  const visibles = accounts.slice(0, 3);
-
-  if (visibles.length === 0) {
-    return null;
-  }
-
-  return (
-    <Link
-      to="/accounts"
-      aria-label="Ver tus cuentas"
-      className="pointer-events-auto absolute -right-10 top-24 hidden h-36 w-36 sm:block"
-    >
-      {visibles.map((account, index) => {
-        const bankInfo = account.bank ?? (account.bankCode ? bankMap.get(account.bankCode) : undefined);
-        const color = bankInfo?.brandColor ?? coloresReserva[index % coloresReserva.length];
-        return (
-          <motion.span
-            key={account.id}
-            initial={{ opacity: 0, x: 30, rotate: 0 }}
-            animate={{ opacity: 1, x: 0, rotate: (index - 1) * 9 }}
-            transition={{ duration: 0.55, delay: 0.15 + index * 0.09, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-0 top-0 flex h-24 w-36 flex-col justify-between rounded-[18px] p-3 shadow-card-elevated"
-            style={{
-              background: `linear-gradient(135deg, ${color} 0%, ${color}B3 100%)`,
-              transformOrigin: 'bottom right',
-              zIndex: index,
-            }}
-          >
-            <span className="text-[10px] font-bold uppercase tracking-wider text-white/85">
-              {bankInfo?.name ?? account.name}
-            </span>
-            <span className="text-xs font-semibold text-white/90">•• {account.name.slice(-4)}</span>
-          </motion.span>
-        );
-      })}
-    </Link>
-  );
-}
-
-/**
  * Tarjeta «¿Cómo voy este mes?»: ritmo de gasto frente al mes transcurrido.
  * Con ingresos suficientes compara % de ingresos gastado vs % de mes;
  * sin ellos, enseña el gasto medio diario y la proyección de cierre.
@@ -396,16 +345,7 @@ export function DashboardPage() {
     <>
       <div className="-mx-4 -mt-4 sm:-mx-6 md:-mt-8">
         {/* 1. Cabecera oscura a sangre: saludo, balance protagonista y acciones */}
-        <section className="hero-card relative overflow-hidden px-4 pb-14 pt-6 sm:px-6 md:pt-10">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent/25 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 -left-10 h-48 w-48 rounded-full bg-black/30 blur-3xl"
-          />
-          {data && <AbanicoCuentas accounts={data.accounts} bankMap={bankMap} />}
+        <section className="relative px-4 pb-2 pt-6 sm:px-6 md:pt-10">
 
           <div className="relative mx-auto w-full max-w-5xl">
             <header className="flex items-center justify-between gap-3">
@@ -413,7 +353,7 @@ export function DashboardPage() {
                 <Link
                   to="/profile"
                   aria-label="Ir a mi perfil"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 text-sm font-bold text-white ring-2 ring-white/25 backdrop-blur-sm transition-transform active:scale-95"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-container text-sm font-bold text-on-primary-container ring-2 ring-accent/40 transition-transform active:scale-95"
                 >
                   {user?.avatarUrl ? (
                     <img
@@ -427,10 +367,10 @@ export function DashboardPage() {
                   )}
                 </Link>
                 <div className="min-w-0">
-                  <h1 className="truncate text-lg font-bold tracking-tight text-white sm:text-xl">
+                  <h1 className="truncate text-lg font-bold tracking-tight sm:text-xl">
                     {greeting}
                   </h1>
-                  <p className="text-xs font-medium text-white/70">
+                  <p className="text-xs font-medium text-text-muted">
                     Resumen de tus finanzas al instante
                   </p>
                 </div>
@@ -440,13 +380,15 @@ export function DashboardPage() {
                 type="button"
                 onClick={() => setMode(resolvedTheme === 'dark' ? 'light' : 'dark')}
                 aria-label={resolvedTheme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-                className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/12 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+                className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface-container text-text-primary transition-colors hover:bg-surface-container-high"
               >
                 <Icon name={resolvedTheme === 'dark' ? 'light_mode' : 'dark_mode'} size={20} />
               </button>
             </header>
 
-            <div className="mt-8 flex items-center gap-2">
+            <div className="hero-card relative mt-6 overflow-hidden rounded-[28px] px-6 py-6 shadow-hero">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent/30 blur-3xl" />
+            <div className="relative flex items-center gap-2">
               <span className="text-sm font-medium text-white/70">Balance total</span>
               <button
                 type="button"
@@ -464,7 +406,7 @@ export function DashboardPage() {
               )}
             </div>
 
-            <div className="mt-1 flex items-baseline gap-1 text-white">
+            <div className="relative mt-1 flex items-baseline gap-1 text-white">
               {hideBalances || !balancePartes ? (
                 <span className="text-5xl font-extrabold tracking-tight sm:text-6xl">•••• €</span>
               ) : (
@@ -480,26 +422,30 @@ export function DashboardPage() {
             </div>
 
             {data && (
-              <p className="mt-2 text-xs font-medium text-white/70">
-                {data.accounts.length === 1
-                  ? '1 cuenta activa'
-                  : `${data.accounts.length} cuentas activas`}
-                {' · Ingresos '}
-                <strong className="font-semibold text-white">
-                  {formatCurrency(data.monthlyIncome, hideBalances)}
-                </strong>
-                {' · Pagado '}
-                <strong className="font-semibold text-white">
-                  {formatCurrency(data.monthlyExpenses, hideBalances)}
-                </strong>
-                {' · Neto '}
-                <strong className="font-semibold text-white">
-                  {formatCurrency(data.monthlyNet, hideBalances)}
-                </strong>
-              </p>
+              <div className="relative mt-6 grid grid-cols-2 gap-4 border-t border-white/15 pt-5">
+                <div>
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-white/70">
+                    <Icon name="arrow_downward" size={14} /> Ingresos
+                  </p>
+                  <p className="mt-1 text-xl font-bold tabular-nums text-white">
+                    {formatCurrency(data.monthlyIncome, hideBalances)}
+                  </p>
+                  <p className="text-[11px] text-white/60">este mes</p>
+                </div>
+                <div>
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-white/70">
+                    <Icon name="arrow_upward" size={14} /> Pagado
+                  </p>
+                  <p className="mt-1 text-xl font-bold tabular-nums text-white">
+                    {formatCurrency(data.monthlyExpenses, hideBalances)}
+                  </p>
+                  <p className="text-[11px] text-white/60">este mes</p>
+                </div>
+              </div>
             )}
+            </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
@@ -515,7 +461,7 @@ export function DashboardPage() {
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => openQuickAction('INGRESO')}
-                className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-white/14 px-6 text-sm font-bold text-white backdrop-blur-md transition-colors hover:bg-white/20"
+                className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-surface-container px-6 text-sm font-bold text-text-primary transition-colors hover:bg-surface-container-high"
               >
                 <Icon name="arrow_downward" size={18} />
                 Ingreso
@@ -526,11 +472,7 @@ export function DashboardPage() {
         </section>
 
         {/* 2. Hoja inferior con el resto del panel */}
-        <div className="relative z-10 -mt-8 rounded-t-[32px] bg-surface px-4 pb-2 pt-3 sm:px-6">
-          <div
-            aria-hidden="true"
-            className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-surface-container-highest"
-          />
+        <div className="relative px-4 pb-2 pt-5 sm:px-6">
           <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 sm:gap-6">
             <InstallPwaBanner />
 
