@@ -4,8 +4,8 @@
   <p><strong>Asesor financiero personal y en pareja con Inteligencia Artificial · Mobile-First PWA</strong></p>
 
   <p>
-    <a href="https://lamnapp.com"><img src="https://img.shields.io/badge/Producción-lamnapp.com-0F6D4F?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Lamna en producción" /></a>
-    <img src="https://img.shields.io/badge/Release-v2.0.0-153D2E?style=for-the-badge" alt="Release v2.0.0" />
+    <a href="https://lamnapp.com"><img src="https://img.shields.io/badge/Producción-lamnapp.com-6D28D9?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Lamna en producción" /></a>
+    <img src="https://img.shields.io/badge/Release-v3.0.0-241047?style=for-the-badge" alt="Release v3.0.0" />
     <img src="https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21" />
     <img src="https://img.shields.io/badge/Spring_Boot-3.4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 3.4" />
     <img src="https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19" />
@@ -24,10 +24,11 @@
 
 ---
 
-## 🚀 Características Principales (`v2.0.0`)
+## 🚀 Características Principales (`v3.0.0`)
 
 - **Experiencia Mobile-First e Instalable (PWA):** Diseñada para usarse con una sola mano en **iOS y Android** con estética **Material Design 3 (Google Pixel)**, modo claro/oscuro por elevación tonal, navegación inferior con botón central `+` (*Bottom Sheets* táctiles), modo privacidad de saldos (`•••• €`), protección ante salida accidental y correcciones específicas para Safari en iPhone (*safe-area* y anti-zoom).
 - **Gestión Personal y en Pareja:** Cuentas individuales y compartidas mediante códigos de invitación (`LMN`), transferencias entre cuentas con bloqueo pesimista determinista, control anti-IDOR y categorías personalizadas con iconos y colores.
+- **Registro exprés y cola sin conexión** (v3): repetir el último gasto en un toque, conceptos frecuentes, categoría sugerida desde tu historial, categorías nuevas desde el propio selector y movimientos que se guardan en el dispositivo si no hay red y se sincronizan solos.
 - **Dashboard «¿Cómo voy este mes?»:** Tarjeta de ritmo que compara el porcentaje de ingresos gastado con el porcentaje de mes transcurrido, con gasto medio diario y proyección de cierre, sobre un kit visual propio de tarjetas y botones con micro-interacciones.
 - **Catálogo de 38 Bancos de España y Banca Online:** Identificación visual con los logotipos oficiales de cada entidad, empaquetados en local (`frontend/public/icons/banks/`) para funcionar sin conexión y sin llamadas a terceros: entidades tradicionales (BBVA, Santander, CaixaBank, Sabadell, Kutxabank, Bankinter, Unicaja, Abanca, Ibercaja...) y banca online/inversión (Revolut, Trade Republic, ING, N26, Wise, PayPal...). Los logotipos pertenecen a sus respectivos propietarios y solo se usan para identificar las cuentas del usuario.
 - **Asesor Financiero IA con Streaming SSE (`Lamna AI`):**
@@ -35,6 +36,7 @@
   - **Categorización automática** de gastos a partir del concepto.
   - **Escaneo de tickets y documentos (imagen/PDF)** para extraer importe, concepto, categoría y fecha y precargar el movimiento en un toque.
   - **Enrutamiento Multi-Modelo (`ModelRouter`):** soporte para **Ollama** (`llama3.1`) en desarrollo local y fallback automático a **Google Gemini** (`gemini-2.5-flash`) en producción.
+- **Recurrentes, CSV y resumen mensual** (v3): pantalla de gastos e ingresos programados con su coste fijo mensual, exportación a CSV con los filtros puestos y resumen del mes frente al anterior compartible.
 - **Analítica Visual Interactiva:** Evolución temporal (`Semana` / `Mes` / `Año`), gráfico de barras, desglose donut por categorías y cálculo de tasa de ahorro mensual (cargados bajo demanda mediante *code-splitting*).
 - **Landing Page Interactiva:** Presentación pública con animaciones ligadas al scroll (*parallax* con `Motion` + `Lenis`) y redirección automática al dashboard si la sesión ya está activa.
 - **Seguridad BFF (Backend for Frontend):** Autenticación con **Google OAuth 2.0** basada en cookies de sesión seguras (`HttpOnly`, `Secure`, `SameSite=Lax`), protección **CSRF para SPA** (`XSRF-TOKEN`) y política estricta de `Cache-Control` para PWA y Cloudflare.
@@ -164,7 +166,10 @@ Todas las rutas bajo `/api/v1/**` (excepto lectura pública donde corresponda) r
 | **Bancos** | `GET /api/v1/banks` | Catálogo de 38 bancos de España, banca online e inversión |
 | **Dashboard** | `GET /api/v1/dashboard` | Balance total, métricas mensuales, cuentas y últimos movimientos |
 | **Cuentas** | `GET/POST/PUT/DELETE /api/v1/accounts` · `POST /join` · `POST /{id}/leave` | CRUD de cuentas (con `bankCode`) y gestión de cuentas compartidas |
-| **Movimientos** | `GET/POST/PUT/DELETE /api/v1/transactions` · `POST /transfers` | Movimientos paginados/filtrables y transferencias entre cuentas |
+| **Movimientos** | `GET/POST/PUT/DELETE /api/v1/transactions` · `POST /transfers` · `POST /bulk` | Movimientos paginados/filtrables, transferencias e importación de extractos en lote |
+| **Recurrentes** | `GET/POST /api/v1/recurring` · `PATCH /{id}/toggle` · `DELETE /{id}` | Gastos e ingresos programados (semanal, mensual, anual) |
+| **Presupuestos** | `GET/PUT /api/v1/budgets` · `DELETE /{category}` | Límites mensuales suaves por categoría con gasto del mes |
+| **Metas de ahorro** | `GET/POST /api/v1/goals` · `PATCH /{id}/contribute` · `DELETE /{id}` | Objetivos de ahorro con progreso y aportaciones |
 | **Analítica** | `GET /api/v1/analytics?period=week\|month\|year` | Desglose por categoría, evolución temporal y tasa de ahorro |
 | **Categorías** | `GET/POST/DELETE /api/v1/categories` | Categorías del sistema y personalizadas del usuario |
 | **Asistente IA** | `POST /api/v1/ai/chat` · `GET /chat/stream` · `POST /categorize` · `POST /documents/analyze` · `/conversations` | Chat SSE con `ModelRouter`, autocategorización y escaneo de tickets/PDF |
@@ -174,6 +179,7 @@ Todas las rutas bajo `/api/v1/**` (excepto lectura pública donde corresponda) r
 
 ## 🗺️ Hoja de Ruta
 
-- **`v3.0` (en curso):** Rediseño más intuitivo y bonito (tarjetas, botones y efectos), registro exprés de gastos, creación rápida de categorías desde el propio selector, iconos de bancos correctos, presupuestos suaves por categoría, pantalla de gastos recurrentes, metas de ahorro, IA proactiva, exportar a CSV y correcciones detectadas en uso real (porcentaje de variación con base casi cero, backup de MySQL endurecido).
+- **`v3.0` (diciembre 2026, completada):** Identidad violeta oscuro + lavanda en toda la app con transiciones entre páginas, dashboard «¿cómo voy este mes?», registro exprés con cola sin conexión, categorías desde el selector, logotipos oficiales de bancos, recurrentes, presupuestos suaves, metas de ahorro, exportar a CSV, resumen mensual compartible e importador de extractos bancarios (CSV/Excel/PDF). Correcciones de uso real: porcentaje de variación con base casi cero y backup de MySQL endurecido y verificado.
+- **`v3.x` (siguiente):** Avisos proactivos de la IA (presupuestos al límite, gastos inusuales, recurrentes próximos).
 - **`v4.0` (idea):** Grupos temporales tipo Tricount para viajes con amigos, con balances entre participantes.
 - **Infraestructura 24/7:** Migración del stack Docker al perfil `vps` con Caddy en instancia ARM64 de Oracle Cloud (`EU-MADRID`).
