@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import {
   accountsApi,
   banksApi,
@@ -157,6 +158,53 @@ export function TransactionsPage() {
     return groups;
   }, [allTransactions]);
 
+  const [exporting, setExporting] = useState(false);
+
+  // Exportar a CSV todo lo que coincide con los filtros actuales (v3)
+  const exportCsv = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const rows: TransactionResponse[] = [];
+      let page = 0;
+      for (;;) {
+        const res = await transactionsApi.list({ ...queryParams, size: 100, page });
+        rows.push(...res.content);
+        if (res.last || res.content.length === 0) break;
+        page += 1;
+      }
+      if (rows.length === 0) {
+        toast.error('No hay movimientos que exportar con estos filtros');
+        return;
+      }
+      const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+      const header = 'Fecha;Concepto;Tipo;Categoría;Cuenta;Importe';
+      const lines = rows.map((tx) => {
+        const signed = tx.type === 'GASTO' ? -tx.amount : tx.amount;
+        return [
+          extractIsoDate(tx.date),
+          escape(tx.concept),
+          tx.type,
+          escape(categoryMap.get(tx.category)?.name ?? tx.category),
+          escape(tx.accountName ?? ''),
+          signed.toFixed(2).replace('.', ','),
+        ].join(';');
+      });
+      const csv = '\uFEFF' + [header, ...lines].join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lamna-movimientos-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`${rows.length} movimientos exportados a CSV`);
+    } catch {
+      toast.error('No se pudo exportar. Inténtalo de nuevo.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const shiftMonth = (delta: number) => {
     setFilterByMonth(true);
     setMonthCursor((prev) => {
@@ -283,6 +331,16 @@ export function TransactionsPage() {
                 </>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={exporting}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-surface-container px-4 py-2 text-xs font-semibold text-text-muted transition-colors hover:bg-surface-container-high hover:text-text-primary disabled:opacity-50"
+            >
+              <Icon name="download" size={15} />
+              <span>{exporting ? 'Exportando…' : 'CSV'}</span>
+            </button>
           </div>
 
           {/* Selector horizontal compacto de Cuenta bancaria con BankLogo */}
