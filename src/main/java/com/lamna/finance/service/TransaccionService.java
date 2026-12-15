@@ -46,6 +46,20 @@ public class TransaccionService {
 
     @Transactional(rollbackFor = Exception.class)
     public TransaccionResponseDTO crearTransaccion(CrearTransaccionDTO dto) {
+        return crearTransaccion(dto, false);
+    }
+
+    /**
+     * Movimiento importado de un extracto bancario: el banco ya lo ejecutó,
+     * así que no se aplica el control de saldo insuficiente (la cuenta puede
+     * partir de cero o el extracto puede no traer el saldo inicial).
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public TransaccionResponseDTO crearTransaccionImportada(CrearTransaccionDTO dto) {
+        return crearTransaccion(dto, true);
+    }
+
+    private TransaccionResponseDTO crearTransaccion(CrearTransaccionDTO dto, boolean importada) {
         validarFechaNoFutura(dto.fecha());
         if (dto.tipo() == TipoTransaccion.TRANSFERENCIA) {
             throw new CuentaCompartidaException("Usa el flujo de transferencias entre cuentas para mover saldo");
@@ -59,7 +73,7 @@ public class TransaccionService {
 
         BigDecimal saldoActual = saldoSeguro(cuenta);
 
-        if (dto.tipo() == TipoTransaccion.GASTO && saldoActual.compareTo(dto.importe()) < 0) {
+        if (!importada && dto.tipo() == TipoTransaccion.GASTO && saldoActual.compareTo(dto.importe()) < 0) {
             log.warn("Intento de gasto ({}) superior al saldo disponible ({}) en la cuenta {}",
                     dto.importe(), saldoActual, cuenta.getId());
             throw new SaldoInsuficienteException(cuenta.getId(), saldoActual, dto.importe());

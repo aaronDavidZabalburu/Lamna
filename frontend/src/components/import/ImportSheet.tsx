@@ -220,20 +220,22 @@ export function ImportSheet({ open, onOpenChange, initialAccountId }: ImportShee
   const importMutation = useMutation({
     mutationFn: () =>
       transactionsApi.createBulk(
-        selectedRows.map((r) => ({
+        [...selectedRows]
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .map((r) => ({
           accountId,
           concept: r.concept.slice(0, 255),
           amount: Math.abs(r.amount),
           type: r.amount >= 0 ? ('INGRESO' as const) : ('GASTO' as const),
           category: r.category,
           date: r.date,
-        })),
+          })),
       ),
     onSuccess: async (res) => {
       await invalidateFinancialQueries(queryClient);
       if (res.failed > 0) {
         toast.error(
-          `${res.created} importados, ${res.failed} fallaron. Revisa los movimientos.`,
+          `${res.created} importados, ${res.failed} fallaron: ${res.errors[0] ?? 'revisa los movimientos'}`,
         );
       } else {
         toast.success(`${res.created} movimientos importados`);
