@@ -12,6 +12,8 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 COPY frontend/ ./
+# Iconos PWA regenerados desde el logo SVG vigente
+RUN npm run iconos
 RUN npm run build
 
 # ==============================================================================
