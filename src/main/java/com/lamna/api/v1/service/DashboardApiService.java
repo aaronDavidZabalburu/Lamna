@@ -30,6 +30,15 @@ public class DashboardApiService {
     private static final int RECENT_TRANSACTIONS_LIMIT = 5;
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
+    /**
+     * Base mínima (en euros) para que un porcentaje de variación tenga sentido.
+     * Con una base anterior casi cero (cuenta recién creada con saldo inicial,
+     * sin ingresos registrados), dividir entre ella dispara el porcentaje a
+     * cifras absurdas como -8.000 %. En ese caso se devuelve {@code null} y
+     * el frontend oculta la insignia en vez de enseñar un número sin sentido.
+     */
+    static final BigDecimal MIN_VARIATION_BASE = BigDecimal.valueOf(50);
+
     private final CuentaService cuentaService;
     private final TransaccionRepository transaccionRepository;
     private final TransaccionProgramadaService transaccionProgramadaService;
@@ -70,9 +79,9 @@ public class DashboardApiService {
         BigDecimal prevExpenses = ApiV1Mapper.scaleMoney(previousTotals.get(TipoTransaccion.GASTO));
         BigDecimal prevNet = ApiV1Mapper.scaleMoney(prevIncome.subtract(prevExpenses));
 
-        double balanceVariationPercent = calculateVariationPercent(monthlyNet, prevNet);
-        double incomeVariationPercent = calculateVariationPercent(monthlyIncome, prevIncome);
-        double expensesVariationPercent = calculateVariationPercent(monthlyExpenses, prevExpenses);
+        Double balanceVariationPercent = calculateVariationPercent(monthlyNet, prevNet);
+        Double incomeVariationPercent = calculateVariationPercent(monthlyIncome, prevIncome);
+        Double expensesVariationPercent = calculateVariationPercent(monthlyExpenses, prevExpenses);
 
         List<TransactionResponse> recentTransactions = transaccionRepository
                 .findRecientesByUsuarioId(usuarioId, PageRequest.of(0, RECENT_TRANSACTIONS_LIMIT))
@@ -104,13 +113,16 @@ public class DashboardApiService {
         return result;
     }
 
-    static double calculateVariationPercent(BigDecimal current, BigDecimal previous) {
-        if (previous.compareTo(BigDecimal.ZERO) == 0) {
-            int cmp = current.compareTo(BigDecimal.ZERO);
-            if (cmp == 0) {
-                return 0.0;
-            }
-            return cmp > 0 ? 100.0 : -100.0;
+    /**
+     * Porcentaje de variación entre el valor actual y el anterior.
+     * Devuelve {@code null} cuando la base anterior es demasiado pequeña
+     * (en valor absoluto) para que el porcentaje sea significativo.
+     */
+    static Double calculateVariationPercent(BigDecimal current, BigDecimal previous) {
+        if (previous.abs().compareTo(MIN_VARIATION_BASE) < 0) {
+            boolean bothZero = current.compareTo(BigDecimal.ZERO) == 0
+                    && previous.compareTo(BigDecimal.ZERO) == 0;
+            return bothZero ? 0.0 : null;
         }
         return current.subtract(previous)
                 .multiply(HUNDRED)

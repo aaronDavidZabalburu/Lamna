@@ -392,6 +392,8 @@ export function AnalyticsPage() {
               <div className="truncate text-lg font-bold tabular-nums sm:text-xl">
                 {hideBalances ? (
                   '•• %'
+                ) : data.savingsRate === null ? (
+                  '—'
                 ) : (
                   <>
                     <NumberFlow

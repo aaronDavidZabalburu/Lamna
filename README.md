@@ -173,6 +173,6 @@ Todas las rutas bajo `/api/v1/**` (excepto lectura pública donde corresponda) r
 
 ## 🗺️ Hoja de Ruta
 
-- **`v2.1` (Pulido UX):** Creación rápida de categorías directamente desde el *Bottom Sheet* `+` y mejoras basadas en uso real móvil.
-- **`v3.0` (Planificación Financiera):** Presupuestos mensuales por categoría y metas de ahorro con seguimiento visual.
+- **`v3.0` (en curso):** Rediseño más intuitivo y bonito (tarjetas, botones y efectos), registro exprés de gastos, creación rápida de categorías desde el propio selector, iconos de bancos correctos, presupuestos suaves por categoría, pantalla de gastos recurrentes, metas de ahorro, IA proactiva, exportar a CSV y correcciones detectadas en uso real (porcentaje de variación con base casi cero, backup de MySQL endurecido).
+- **`v4.0` (idea):** Grupos temporales tipo Tricount para viajes con amigos, con balances entre participantes.
 - **Infraestructura 24/7:** Migración del stack Docker al perfil `vps` con Caddy en instancia ARM64 de Oracle Cloud (`EU-MADRID`).

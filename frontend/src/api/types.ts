@@ -130,9 +130,11 @@ export interface DashboardResponse {
   monthlyIncome: number;
   monthlyExpenses: number;
   monthlyNet: number;
-  balanceVariationPercent: number;
-  incomeVariationPercent: number;
-  expensesVariationPercent: number;
+  // Variaciones frente al mes anterior; null cuando la base anterior es
+  // demasiado pequeña para que el porcentaje tenga sentido
+  balanceVariationPercent: number | null;
+  incomeVariationPercent: number | null;
+  expensesVariationPercent: number | null;
   accounts: AccountResponse[];
   recentTransactions: TransactionResponse[];
 }
@@ -166,7 +168,8 @@ export interface AnalyticsResponse {
   totalIncome: number;
   totalExpenses: number;
   netBalance: number;
-  savingsRate: number;
+  // Null cuando los ingresos del período son demasiado pequeños
+  savingsRate: number | null;
   expensesByCategory: CategoryBreakdownItem[];
   incomeByCategory: CategoryBreakdownItem[];
   timeline: TimelinePoint[];

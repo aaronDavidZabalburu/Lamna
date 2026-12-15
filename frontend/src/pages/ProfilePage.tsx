@@ -19,7 +19,7 @@ const THEME_MODES: { mode: ThemeMode; label: string; icon: string }[] = [
 ];
 
 function resolveHealthStatus(
-  savingsRate: number,
+  savingsRate: number | null,
   totalIncome: number,
   totalExpenses: number,
 ): { label: string; description: string; badgeClass: string; ringColor: string } {
@@ -27,6 +27,17 @@ function resolveHealthStatus(
     return {
       label: 'Sin movimientos',
       description: 'Registra tus primeros ingresos y gastos de este mes para calcular tu salud financiera.',
+      badgeClass: 'bg-surface-container-highest text-text-muted',
+      ringColor: 'var(--text-muted)',
+    };
+  }
+  if (savingsRate === null) {
+    // Ingresos demasiado pequeños para que la tasa tenga sentido
+    // (p. ej. cuenta creada con saldo inicial y sin ingresos registrados)
+    return {
+      label: 'Sin base de ingresos',
+      description:
+        'Aún no hay ingresos suficientes este mes para calcular tu tasa de ahorro. Cuando registres tu nómina u otros ingresos, aquí verás tu porcentaje.',
       badgeClass: 'bg-surface-container-highest text-text-muted',
       ringColor: 'var(--text-muted)',
     };
@@ -89,8 +100,8 @@ export function ProfilePage() {
   });
 
   const analytics = monthAnalyticsQuery.data;
-  const savingsRate = analytics?.savingsRate ?? 0;
-  const clampedRate = Math.max(0, Math.min(100, savingsRate));
+  const savingsRate = analytics?.savingsRate ?? null;
+  const clampedRate = Math.max(0, Math.min(100, savingsRate ?? 0));
   const health = resolveHealthStatus(
     savingsRate,
     analytics?.totalIncome ?? 0,
@@ -189,7 +200,7 @@ export function ProfilePage() {
                   />
                 </svg>
                 <span className="absolute text-base font-bold tabular-nums text-text-primary">
-                  {hideBalances ? '••%' : `${savingsRate.toFixed(0)}%`}
+                  {hideBalances ? '••%' : savingsRate === null ? '—' : `${savingsRate.toFixed(0)}%`}
                 </span>
               </div>
 
