@@ -13,6 +13,7 @@ import {
 import { BankLogo } from '@/components/bank/BankLogo';
 import { useQuickAction } from '@/components/layout/AppShell';
 import { TransactionEditSheet } from '@/components/transactions/TransactionEditSheet';
+import { RecurringSheet } from '@/components/recurring/RecurringSheet';
 import { Icon } from '@/components/ui/Icon';
 import { BotonCabecera, CabeceraPagina, HojaPagina, Pagina } from '@/components/layout/Pagina';
 import { usePrivacy } from '@/context/PrivacyContext';
@@ -45,6 +46,7 @@ function getMonthBounds(year: number, monthIndex: number): { from: string; to: s
 }
 
 export function TransactionsPage() {
+  const [recurringOpen, setRecurringOpen] = useState(false);
   const { hideBalances } = usePrivacy();
   const { openQuickAction } = useQuickAction();
 
@@ -178,10 +180,16 @@ export function TransactionsPage() {
               : `${totalElements} ${totalElements === 1 ? 'movimiento' : 'movimientos'}`
           }
           acciones={
-            <BotonCabecera variante="blanco" onClick={() => openQuickAction('GASTO')}>
-              <Icon name="add" size={18} />
-              <span>Añadir</span>
-            </BotonCabecera>
+            <div className="flex items-center gap-2">
+              <BotonCabecera variante="cristal" onClick={() => setRecurringOpen(true)}>
+                <Icon name="event_repeat" size={18} />
+                <span>Recurrentes</span>
+              </BotonCabecera>
+              <BotonCabecera variante="blanco" onClick={() => openQuickAction('GASTO')}>
+                <Icon name="add" size={18} />
+                <span>Añadir</span>
+              </BotonCabecera>
+            </div>
           }
         />
         <HojaPagina>
@@ -497,6 +505,7 @@ export function TransactionsPage() {
 
       {/* Bottom Sheet de edición / eliminación */}
       <TransactionEditSheet transaction={editingTx} onClose={() => setEditingTx(null)} />
+      <RecurringSheet open={recurringOpen} onOpenChange={setRecurringOpen} />
     </>
   );
 }

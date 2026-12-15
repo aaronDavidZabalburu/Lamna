@@ -248,3 +248,33 @@ export interface AiMessageResponse {
   attachmentName: string | null;
   createdAt: string;
 }
+
+export type RecurringFrequency = 'MENSUAL' | 'SEMANAL' | 'ANUAL';
+
+export interface RecurringResponse {
+  id: string;
+  concept: string;
+  amount: number;
+  type: Exclude<TransactionType, 'TRANSFERENCIA'>;
+  category: string;
+  frequency: RecurringFrequency;
+  dayOfExecution: number;
+  monthOfExecution: number | null;
+  nextExecution: string | null;
+  lastExecution: string | null;
+  active: boolean;
+  lastError: string | null;
+  accountId: string;
+  accountName: string | null;
+}
+
+export interface CreateRecurringRequest {
+  accountId: string;
+  concept: string;
+  amount: number;
+  type: Exclude<TransactionType, 'TRANSFERENCIA'>;
+  category?: string;
+  frequency: RecurringFrequency;
+  dayOfExecution: number;
+  monthOfExecution?: number | null;
+}
