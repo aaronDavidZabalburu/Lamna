@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '@/components/ui/Icon';
 import { useTheme } from '@/context/ThemeContext';
 import {
@@ -116,6 +116,7 @@ export function AppShell() {
   const [quickActionMode, setQuickActionMode] = useState<QuickActionMode>('GASTO');
   const [quickActionPrefill, setQuickActionPrefill] = useState<QuickActionPrefill | null>(null);
   const { mode, resolvedTheme, cycleMode } = useTheme();
+  const location = useLocation();
 
   const openQuickAction = useCallback(
     (nextMode: QuickActionMode = 'GASTO', prefill: QuickActionPrefill | null = null) => {
@@ -197,10 +198,20 @@ export function AppShell() {
           </button>
         </aside>
 
-        {/* Contenido principal */}
-        <main className="min-h-dvh w-full pt-safe pb-32 md:pl-64 md:pb-10">
+        {/* Contenido principal con transición entre páginas */}
+        <main className="min-h-dvh w-full overflow-x-clip pt-safe pb-32 md:pl-64 md:pb-10">
           <div className="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 md:py-8">
-            <Outlet />
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={location.pathname}
+                initial={{ opacity: 0, x: 28 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -28 }}
+                transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <Outlet />
+              </motion.div>
+            </AnimatePresence>
           </div>
         </main>
 

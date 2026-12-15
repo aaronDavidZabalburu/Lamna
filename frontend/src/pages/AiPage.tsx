@@ -18,6 +18,7 @@ import {
 import { SafeMarkdown } from '@/components/ai/SafeMarkdown';
 import { useQuickAction } from '@/components/layout/AppShell';
 import { Icon } from '@/components/ui/Icon';
+import { BotonCabecera, CabeceraPagina, HojaPagina, Pagina } from '@/components/layout/Pagina';
 import { formatCurrency, formatRelativeDate, todayIsoDate } from '@/utils/formatters';
 
 interface UiChatMessage {
@@ -319,45 +320,24 @@ export function AiPage() {
 
   return (
     <>
-      <section className="flex min-h-[calc(100dvh-10rem)] flex-col pb-24 md:min-h-[calc(100dvh-5rem)] md:pb-24">
-        {/* Header compacto */}
-        <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-2 bg-surface/92 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/icons/logo-transparente.svg"
-              alt="Lamna IA"
-              width={28}
-              height={28}
-              className="h-7 w-7"
-            />
-            <div>
-              <h1 className="text-lg font-bold tracking-tight leading-tight">Lamna IA</h1>
-              <p className="text-[11px] text-text-muted">Asesor financiero con Gemini</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setHistoryOpen(true)}
-              aria-label="Historial de conversaciones"
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-surface-container px-3.5 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-container-high"
-            >
-              <Icon name="history" size={18} />
-              <span className="hidden sm:inline">Historial</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={startNewChat}
-              className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full bg-primary-container px-3.5 text-xs font-semibold text-on-primary-container transition-opacity hover:opacity-90"
-            >
-              <Icon name="add" size={18} />
-              <span>Nuevo chat</span>
-            </button>
-          </div>
-        </header>
-
+      <Pagina>
+        <CabeceraPagina
+          titulo="Lamna IA"
+          subtitulo="Asesor financiero con Gemini"
+          acciones={
+            <>
+              <BotonCabecera onClick={() => setHistoryOpen(true)} ariaLabel="Historial de conversaciones">
+                <Icon name="history" size={18} />
+                <span className="hidden sm:inline">Historial</span>
+              </BotonCabecera>
+              <BotonCabecera variante="blanco" onClick={startNewChat}>
+                <Icon name="add" size={18} />
+                <span>Nuevo chat</span>
+              </BotonCabecera>
+            </>
+          }
+        />
+        <HojaPagina>
         {/* Área de mensajes */}
         <div className="flex flex-1 flex-col gap-4 pt-4">
           {messages.length === 0 ? (
@@ -461,13 +441,14 @@ export function AiPage() {
             </div>
           )}
         </div>
-      </section>
+        </HojaPagina>
+      </Pagina>
 
       {/* Barra de entrada inferior fija encima de la Bottom Bar en móvil */}
-      <div className="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] z-30 bg-surface/95 px-3 py-2.5 backdrop-blur-md md:bottom-0 md:left-64 md:px-6 md:py-4 md:pb-safe">
+      <div className="fixed inset-x-0 bottom-[calc(6.25rem+env(safe-area-inset-bottom,0px))] z-30 bg-surface/95 px-3 py-2.5 backdrop-blur-md md:bottom-0 md:left-64 md:px-6 md:py-4 md:pb-safe">
         <form
           onSubmit={handleSubmit}
-          className="mx-auto flex max-w-3xl items-end gap-2 rounded-[28px] bg-surface-container p-1.5"
+          className="mx-auto flex max-w-3xl items-end gap-2 rounded-[28px] bg-surface-container p-1.5 shadow-card-elevated ring-1 ring-white/40 dark:ring-white/10"
         >
           <input
             ref={fileInputRef}

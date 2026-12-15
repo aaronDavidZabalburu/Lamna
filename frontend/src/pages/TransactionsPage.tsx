@@ -14,6 +14,7 @@ import { BankLogo } from '@/components/bank/BankLogo';
 import { useQuickAction } from '@/components/layout/AppShell';
 import { TransactionEditSheet } from '@/components/transactions/TransactionEditSheet';
 import { Icon } from '@/components/ui/Icon';
+import { BotonCabecera, CabeceraPagina, HojaPagina, Pagina } from '@/components/layout/Pagina';
 import { usePrivacy } from '@/context/PrivacyContext';
 import {
   extractIsoDate,
@@ -168,28 +169,22 @@ export function TransactionsPage() {
 
   return (
     <>
-      <section className="flex flex-col gap-4 sm:gap-5">
-        {/* Cabecera */}
-        <header className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">Movimientos</h1>
-            <p className="mt-0.5 text-xs text-text-muted sm:text-sm">
-              {transactionsQuery.isPending
-                ? 'Cargando historial…'
-                : `${totalElements} ${totalElements === 1 ? 'movimiento' : 'movimientos'}`}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => openQuickAction('GASTO')}
-            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-on-primary transition-opacity hover:opacity-95 sm:text-sm"
-          >
-            <Icon name="add" size={18} />
-            <span>Añadir</span>
-          </button>
-        </header>
-
+      <Pagina>
+        <CabeceraPagina
+          titulo="Movimientos"
+          subtitulo={
+            transactionsQuery.isPending
+              ? 'Cargando historial…'
+              : `${totalElements} ${totalElements === 1 ? 'movimiento' : 'movimientos'}`
+          }
+          acciones={
+            <BotonCabecera variante="blanco" onClick={() => openQuickAction('GASTO')}>
+              <Icon name="add" size={18} />
+              <span>Añadir</span>
+            </BotonCabecera>
+          }
+        />
+        <HojaPagina>
         {/* Buscador píldora */}
         <div className="relative">
           <Icon
@@ -497,7 +492,8 @@ export function TransactionsPage() {
             )}
           </div>
         )}
-      </section>
+        </HojaPagina>
+      </Pagina>
 
       {/* Bottom Sheet de edición / eliminación */}
       <TransactionEditSheet transaction={editingTx} onClose={() => setEditingTx(null)} />

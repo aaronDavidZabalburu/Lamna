@@ -23,6 +23,7 @@ import {
 } from '@/api';
 import { BankLogo } from '@/components/bank/BankLogo';
 import { Icon } from '@/components/ui/Icon';
+import { CabeceraPagina, HojaPagina, Pagina } from '@/components/layout/Pagina';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { formatCurrency, getCategoryIcon } from '@/utils/formatters';
 
@@ -194,21 +195,15 @@ export function AnalyticsPage() {
   };
 
   return (
-    <section className="flex flex-col gap-5">
-      {/* Cabecera */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Análisis</h1>
-          <p className="mt-0.5 text-xs text-text-muted sm:text-sm">
-            Evolución financiera y distribución por categorías
-          </p>
-        </div>
-
-        {/* Selector píldora de período */}
+    <Pagina>
+      <CabeceraPagina
+        titulo="Análisis"
+        subtitulo="Evolución financiera y distribución por categorías"
+        acciones={
         <div
           role="tablist"
           aria-label="Período de análisis"
-          className="inline-flex items-center gap-1 rounded-full bg-surface-container p-1"
+          className="inline-flex items-center gap-1 rounded-full bg-white/14 p-1 backdrop-blur-md"
         >
           {PERIODS.map((p) => {
             const active = period === p.value;
@@ -224,8 +219,8 @@ export function AnalyticsPage() {
                 }}
                 className={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-primary text-on-primary'
-                    : 'text-text-muted hover:text-text-primary'
+                    ? 'bg-white text-[#0B2E1D]'
+                    : 'text-white/70 hover:text-white'
                 }`}
               >
                 {p.label}
@@ -233,8 +228,9 @@ export function AnalyticsPage() {
             );
           })}
         </div>
-      </header>
-
+        }
+      />
+      <HojaPagina>
       {/* Navegador de fecha + filtro de cuentas */}
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between rounded-full bg-surface-container px-2 py-1.5">
@@ -639,6 +635,7 @@ export function AnalyticsPage() {
           )}
         </>
       )}
-    </section>
+      </HojaPagina>
+    </Pagina>
   );
 }

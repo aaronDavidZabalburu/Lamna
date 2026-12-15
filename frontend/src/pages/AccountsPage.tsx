@@ -13,6 +13,7 @@ import {
 import { BankLogo } from '@/components/bank/BankLogo';
 import { BankPicker } from '@/components/bank/BankPicker';
 import { Icon } from '@/components/ui/Icon';
+import { BotonCabecera, CabeceraPagina, HojaPagina, Pagina } from '@/components/layout/Pagina';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { formatCurrency, parseDecimalAmount } from '@/utils/formatters';
 import { invalidateFinancialQueries } from '@/utils/queryInvalidation';
@@ -211,40 +212,31 @@ export function AccountsPage() {
 
   return (
     <>
-      <section className="flex flex-col gap-5">
-        {/* Cabecera con 2 acciones claras */}
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">Cuentas bancarias</h1>
-            <p className="mt-0.5 text-xs text-text-muted sm:text-sm">
+      <Pagina>
+        <CabeceraPagina
+          titulo="Cuentas"
+          subtitulo={
+            <>
               {accounts.length} {accounts.length === 1 ? 'cuenta activa' : 'cuentas activas'} · Total:{' '}
-              <strong className="font-semibold tabular-nums text-text-primary">
+              <strong className="font-semibold tabular-nums text-white">
                 {formatCurrency(totalBalance, hideBalances)}
               </strong>
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setJoinOpen(true)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-surface-container px-4 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-container-high sm:text-sm"
-            >
-              <Icon name="group_add" size={18} className="text-primary" />
-              <span>Unirse con código</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-on-primary transition-opacity hover:opacity-95 sm:text-sm"
-            >
-              <Icon name="add" size={18} />
-              <span>Nueva cuenta</span>
-            </button>
-          </div>
-        </header>
-
+            </>
+          }
+          acciones={
+            <>
+              <BotonCabecera onClick={() => setJoinOpen(true)}>
+                <Icon name="group_add" size={18} />
+                <span>Unirse con código</span>
+              </BotonCabecera>
+              <BotonCabecera variante="blanco" onClick={() => setCreateOpen(true)}>
+                <Icon name="add" size={18} />
+                <span>Nueva cuenta</span>
+              </BotonCabecera>
+            </>
+          }
+        />
+        <HojaPagina>
         {/* Estado de carga */}
         {accountsQuery.isPending && (
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 animate-pulse">
@@ -285,7 +277,7 @@ export function AccountsPage() {
                   key={acc.id}
                   type="button"
                   onClick={() => setSelectedAccount(acc)}
-                  className="flex w-full cursor-pointer flex-col justify-between gap-4 rounded-[24px] bg-surface-container p-5 text-left transition-colors hover:bg-surface-container-high active:scale-[0.995]"
+                  className="flex w-full cursor-pointer flex-col justify-between gap-4 rounded-[24px] bg-surface-container p-5 text-left shadow-card ring-1 ring-white/40 transition-all hover:bg-surface-container-high active:scale-[0.99] dark:ring-white/5"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
@@ -335,7 +327,8 @@ export function AccountsPage() {
             })}
           </div>
         )}
-      </section>
+        </HojaPagina>
+      </Pagina>
 
       {/* Bottom Sheet: Nueva cuenta */}
       <Drawer.Root open={createOpen} onOpenChange={setCreateOpen}>
