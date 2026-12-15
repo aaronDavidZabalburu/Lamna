@@ -1,29 +1,29 @@
 /* ==========================================================================
-   Lamna AI v3 — Identidad visual: verde profundo + lima (oscuro protagonista)
-   Claro equivalente tipo Finora: fondo menta suave, tarjetas blancas y
-   verde bosque como color principal.
+   Lamna AI v3 — Identidad visual: violeta oscuro + lavanda
+   Oscuro protagonista; claro equivalente con fondo lavanda suave,
+   tarjetas blancas y violeta profundo como color principal.
    ========================================================================== */
 
 :root {
   color-scheme: light;
 
   /* Superficies y elevación tonal */
-  --surface: #EEF5F0;
+  --surface: #F3F1FA;
   --surface-container: #FFFFFF;
-  --surface-container-high: #E3EFE6;
-  --surface-container-highest: #D3E6D8;
+  --surface-container-high: #E9E5F7;
+  --surface-container-highest: #DCD3F2;
 
-  /* Marca: verde bosque */
-  --primary: #0B5D3B;
+  /* Marca: violeta profundo */
+  --primary: #6D28D9;
   --on-primary: #FFFFFF;
-  --primary-container: #D9F2DF;
-  --on-primary-container: #06351F;
+  --primary-container: #EDE9FE;
+  --on-primary-container: #3B1470;
 
-  /* Acento lima (datos, destacados, acciones) */
-  --accent: #4D7C0F;
+  /* Acento lavanda (datos, destacados, acciones) */
+  --accent: #7C3AED;
   --on-accent: #FFFFFF;
-  --accent-container: #ECFCCB;
-  --on-accent-container: #365314;
+  --accent-container: #EDE9FE;
+  --on-accent-container: #4C1D95;
 
   /* Estados semánticos */
   --danger: #C81E3A;
@@ -32,8 +32,8 @@
   --on-danger-container: #5C0A18;
 
   /* Tipografía */
-  --text-primary: #0C1F14;
-  --text-muted: #5C7263;
+  --text-primary: #1B1230;
+  --text-muted: #6B6285;
 
   /* Geometría */
   --radius-card: 24px;
@@ -41,9 +41,9 @@
   --radius-pill: 9999px;
 
   /* Sombras */
-  --shadow-card: 0 1px 2px rgb(6 53 31 / 0.05), 0 10px 28px -14px rgb(6 53 31 / 0.22);
-  --shadow-card-elevated: 0 2px 4px rgb(6 53 31 / 0.06), 0 18px 40px -16px rgb(6 53 31 / 0.30);
-  --shadow-hero: 0 16px 36px -14px rgb(11 93 59 / 0.55);
+  --shadow-card: 0 1px 2px rgb(59 20 112 / 0.05), 0 10px 28px -14px rgb(59 20 112 / 0.22);
+  --shadow-card-elevated: 0 2px 4px rgb(59 20 112 / 0.06), 0 18px 40px -16px rgb(59 20 112 / 0.30);
+  --shadow-hero: 0 16px 36px -14px rgb(109 40 217 / 0.50);
 
   /* Tipografía base */
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -52,23 +52,23 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  /* Superficies: verde casi negro, tarjetas verde profundo */
-  --surface: #06110C;
-  --surface-container: #0D1F16;
-  --surface-container-high: #152B1F;
-  --surface-container-highest: #1E3A2B;
+  /* Superficies: violeta casi negro, tarjetas violeta profundo */
+  --surface: #0D0A1A;
+  --surface-container: #17122B;
+  --surface-container-high: #201A3A;
+  --surface-container-highest: #2B2350;
 
-  /* Marca en oscuro: el lima manda */
-  --primary: #B4F034;
-  --on-primary: #16260A;
-  --primary-container: #22402C;
-  --on-primary-container: #D9F99D;
+  /* Marca en oscuro: la lavanda manda */
+  --primary: #C4B5FD;
+  --on-primary: #241047;
+  --primary-container: #2E2360;
+  --on-primary-container: #DDD6FE;
 
-  /* Acento lima */
-  --accent: #B4F034;
-  --on-accent: #16260A;
-  --accent-container: #2A4416;
-  --on-accent-container: #D9F99D;
+  /* Acento lavanda */
+  --accent: #A78BFA;
+  --on-accent: #1E1040;
+  --accent-container: #33256B;
+  --on-accent-container: #DDD6FE;
 
   /* Estados semánticos */
   --danger: #FF8FA3;
@@ -77,11 +77,11 @@
   --on-danger-container: #FFD6DE;
 
   /* Tipografía */
-  --text-primary: #F2F7F0;
-  --text-muted: #8FA89A;
+  --text-primary: #F4F1FC;
+  --text-muted: #9A90B8;
 
-  /* Sombras: profundidad + resplandor lima en el hero */
+  /* Sombras: profundidad + resplandor lavanda en el hero */
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 30px -14px rgb(0 0 0 / 0.6);
   --shadow-card-elevated: 0 2px 6px rgb(0 0 0 / 0.45), 0 22px 44px -16px rgb(0 0 0 / 0.7);
-  --shadow-hero: 0 18px 40px -16px rgb(180 240 52 / 0.28), 0 14px 36px -14px rgb(0 0 0 / 0.7);
+  --shadow-hero: 0 18px 40px -16px rgb(167 139 250 / 0.30), 0 14px 36px -14px rgb(0 0 0 / 0.7);
 }

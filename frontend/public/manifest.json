@@ -9,8 +9,8 @@
   "orientation": "portrait",
   "start_url": "/dashboard",
   "scope": "/",
-  "background_color": "#06110C",
-  "theme_color": "#06110C",
+  "background_color": "#0D0A1A",
+  "theme_color": "#0D0A1A",
   "categories": ["finance", "productivity"],
   "icons": [
     {
