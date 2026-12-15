@@ -12,6 +12,8 @@ import { parseStatementFile, type ParsedMovement } from '@/utils/statementParser
 export interface ImportSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Cuenta preseleccionada (la del filtro de Movimientos, si hay). */
+  initialAccountId?: string;
 }
 
 interface PreviewRow extends ParsedMovement {
@@ -71,7 +73,7 @@ function suggestCategory(
  * Importador de extractos bancarios (v3): CSV, Excel o PDF del banco,
  * vista previa con categorías sugeridas y duplicados marcados.
  */
-export function ImportSheet({ open, onOpenChange }: ImportSheetProps) {
+export function ImportSheet({ open, onOpenChange, initialAccountId }: ImportSheetProps) {
   const queryClient = useQueryClient();
   const { hideBalances } = usePrivacy();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -103,14 +105,22 @@ export function ImportSheet({ open, onOpenChange }: ImportSheetProps) {
     [categories],
   );
 
+  // Al abrir, la cuenta destino es la del filtro de Movimientos si hay una
+  // elegida; si no, la última usada. Antes siempre era la última usada y
+  // los movimientos podían acabar en otra cuenta sin darse cuenta.
   useEffect(() => {
-    if (accounts.length > 0 && !accounts.some((a) => a.id === accountId)) {
+    if (!open || accounts.length === 0) return;
+    if (initialAccountId && accounts.some((a) => a.id === initialAccountId)) {
+      setAccountId(initialAccountId);
+    } else if (!accounts.some((a) => a.id === accountId)) {
       const lastUsed = localStorage.getItem('lamna:lastAccountId');
       setAccountId(
         lastUsed && accounts.some((a) => a.id === lastUsed) ? lastUsed : accounts[0].id,
       );
     }
-  }, [accounts, accountId]);
+    // Solo al abrir el panel o al cargar las cuentas
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, accounts, initialAccountId]);
 
   const selectedRows = rows.filter((r) => r.selected);
   const selectedTotal = selectedRows.reduce((sum, r) => sum + r.amount, 0);
@@ -419,7 +429,7 @@ export function ImportSheet({ open, onOpenChange }: ImportSheetProps) {
                   <span>
                     {importMutation.isPending
                       ? 'Importando…'
-                      : `Importar ${selectedRows.length} movimientos`}
+                      : `Importar ${selectedRows.length} en ${accounts.find((a) => a.id === accountId)?.name ?? 'la cuenta'}`}
                   </span>
                 </button>
               </>
