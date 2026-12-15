@@ -5,7 +5,7 @@
    - Cache-first para assets estáticos (/assets/ e /icons/)
    ========================================================================== */
 
-const CACHE_NAME = 'lamna-static-v3';
+const CACHE_NAME = 'lamna-static-v4';
 
 const PRECACHE_URLS = [
   '/manifest.json',

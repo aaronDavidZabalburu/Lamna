@@ -2,51 +2,51 @@
   <defs>
     
     <linearGradient id="v2-wave-back-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#116B4E" />
-      <stop offset="60%" stop-color="#0B4F3A" />
-      <stop offset="100%" stop-color="#083B2B" />
+      <stop offset="0%" stop-color="#310F6D" />
+      <stop offset="60%" stop-color="#230951" />
+      <stop offset="100%" stop-color="#1A073C" />
     </linearGradient>
 
     
     <linearGradient id="v2-fin-lit-grad" x1="25%" y1="5%" x2="65%" y2="95%">
-      <stop offset="0%" stop-color="#68DDA8" />
-      <stop offset="55%" stop-color="#26BD84" />
-      <stop offset="100%" stop-color="#1CA370" />
+      <stop offset="0%" stop-color="#9265E0" />
+      <stop offset="55%" stop-color="#5C22C1" />
+      <stop offset="100%" stop-color="#4D19A6" />
     </linearGradient>
 
     
     <linearGradient id="v2-fin-shadow-grad" x1="40%" y1="0%" x2="65%" y2="100%">
-      <stop offset="0%" stop-color="#178761" />
-      <stop offset="55%" stop-color="#0F6D4F" />
-      <stop offset="100%" stop-color="#0A4B36" />
+      <stop offset="0%" stop-color="#3F148A" />
+      <stop offset="55%" stop-color="#310D6F" />
+      <stop offset="100%" stop-color="#21084D" />
     </linearGradient>
 
     
     <linearGradient id="v2-wave-front-grad" x1="10%" y1="15%" x2="90%" y2="85%">
-      <stop offset="0%" stop-color="#189169" />
-      <stop offset="52%" stop-color="#0F6D4F" />
-      <stop offset="100%" stop-color="#0A4A35" />
+      <stop offset="0%" stop-color="#441594" />
+      <stop offset="52%" stop-color="#310D6F" />
+      <stop offset="100%" stop-color="#21084C" />
     </linearGradient>
 
     
     <linearGradient id="v2-foam-grad" x1="0%" y1="70%" x2="100%" y2="15%">
-      <stop offset="0%" stop-color="#74E0B0" />
-      <stop offset="55%" stop-color="#B8F2D8" />
-      <stop offset="100%" stop-color="#E4FFF2" />
+      <stop offset="0%" stop-color="#9B71E3" />
+      <stop offset="55%" stop-color="#CDB7F3" />
+      <stop offset="100%" stop-color="#EEE4FF" />
     </linearGradient>
 
     
     <linearGradient id="v2-fin-highlight" x1="100%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72" />
-      <stop offset="55%" stop-color="#D2F3E3" stop-opacity="0.28" />
-      <stop offset="100%" stop-color="#74E0B0" stop-opacity="0" />
+      <stop offset="55%" stop-color="#DED1F4" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#9B71E3" stop-opacity="0" />
     </linearGradient>
 
     
     <linearGradient id="v2-drop-grad" x1="100%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#74E0B0" />
-      <stop offset="55%" stop-color="#22B57D" />
-      <stop offset="100%" stop-color="#14855C" />
+      <stop offset="0%" stop-color="#9B71E3" />
+      <stop offset="55%" stop-color="#571EB9" />
+      <stop offset="100%" stop-color="#3D1188" />
     </linearGradient>
   </defs>
 
@@ -65,7 +65,7 @@
     
     <path d="M 317,99 C 325,101 327,106 323,114 C 296,178 298,262 352,342 L 234,352 C 246,246 274,160 317,99 Z" fill="url(#v2-fin-shadow-grad)" />
     
-    <path d="M 314,148 C 298,200 302,268 342,330" fill="none" stroke="#45D69E" stroke-width="2.5" stroke-linecap="round" opacity="0.35" />
+    <path d="M 314,148 C 298,200 302,268 342,330" fill="none" stroke="#7941DA" stroke-width="2.5" stroke-linecap="round" opacity="0.35" />
   </g>
 
   
@@ -73,7 +73,7 @@
     
     <path d="M 94,356 C 146,326 206,334 264,342 C 324,350 374,330 412,290 C 417,285 420,291 415,299 C 386,356 322,408 232,410 C 166,412 118,388 94,356 Z" fill="url(#v2-wave-front-grad)" />
     
-    <path d="M 118,374 C 168,392 246,396 318,374 C 356,362 384,340 402,318 C 374,368 314,408 232,410 C 178,411 138,394 118,374 Z" fill="#073627" opacity="0.48" />
+    <path d="M 118,374 C 168,392 246,396 318,374 C 356,362 384,340 402,318 C 374,368 314,408 232,410 C 178,411 138,394 118,374 Z" fill="#180637" opacity="0.48" />
     
     <path d="M 96,355 C 144,327 204,334 264,342 C 324,350 374,330 412,290 C 416,286 419,291 414,298 C 368,348 298,366 218,354 C 168,346 126,346 96,355 Z" fill="url(#v2-foam-grad)" />
   </g>
@@ -87,6 +87,6 @@
     
     <circle cx="399" cy="224" r="3.2" fill="#FFFFFF" opacity="0.72" />
     
-    <circle cx="358" cy="212" r="6" fill="#2EC48B" />
+    <circle cx="358" cy="212" r="6" fill="#642AC8" />
   </g>
 </svg>

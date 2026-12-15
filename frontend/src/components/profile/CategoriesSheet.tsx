@@ -7,7 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { invalidateFinancialQueries } from '@/utils/queryInvalidation';
 
 const COLOR_SWATCHES = [
-  '#0F6D4F',
+  '#6D28D9',
   '#38BDF8',
   '#818CF8',
   '#2DD4BF',
