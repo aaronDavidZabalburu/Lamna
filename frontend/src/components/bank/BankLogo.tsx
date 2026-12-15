@@ -141,7 +141,7 @@ export function BankLogo({
 
   const hasLogoFile = BANK_LOGO_FILES.has(normalizedCode) && !logoError;
   const vector = !hasLogoFile && normalizedCode ? renderBankVector(normalizedCode) : null;
-  const fallbackColor = brandColor || '#0F6D4F';
+  const fallbackColor = brandColor || '#6D28D9';
   const showGenericIcon = !normalizedCode || normalizedCode === 'OTHER';
   const initials = !hasLogoFile && !vector && !showGenericIcon
     ? getInitials(bankName, normalizedCode)

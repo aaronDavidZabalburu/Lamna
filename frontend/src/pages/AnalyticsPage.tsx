@@ -34,8 +34,8 @@ const PERIODS: { value: AnalyticsPeriod; label: string }[] = [
 ];
 
 const FALLBACK_COLORS = [
-  '#0F6D4F',
-  '#2EC48B',
+  '#6D28D9',
+  '#A78BFA',
   '#38BDF8',
   '#818CF8',
   '#F59E0B',
