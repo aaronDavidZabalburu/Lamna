@@ -77,7 +77,7 @@ public class AnalyticsApiService {
         BigDecimal totalIncome = ApiV1Mapper.scaleMoney(totalsByType.get(TipoTransaccion.INGRESO));
         BigDecimal totalExpenses = ApiV1Mapper.scaleMoney(totalsByType.get(TipoTransaccion.GASTO));
         BigDecimal netBalance = ApiV1Mapper.scaleMoney(totalIncome.subtract(totalExpenses));
-        double savingsRate = calculatePercentage(netBalance, totalIncome);
+        Double savingsRate = calculateSavingsRate(netBalance, totalIncome);
 
         List<CategoryBreakdownItem> expensesByCategory = mapCategoryBreakdown(
                 transaccionRepository.sumarPorCategoriaYTipo(
@@ -225,6 +225,19 @@ public class AnalyticsApiService {
                 yield new DateRange(first, last, first.atStartOfDay(), first.plusYears(1).atStartOfDay());
             }
         };
+    }
+
+    /**
+     * Tasa de ahorro del período: neto entre ingresos, en porcentaje.
+     * Devuelve {@code null} cuando los ingresos son menores que la base
+     * mínima, porque con ingresos casi cero la tasa se dispara a cifras
+     * absurdas (p. ej. -8.000 % gastando sin haber registrado ingresos).
+     */
+    static Double calculateSavingsRate(BigDecimal netBalance, BigDecimal totalIncome) {
+        if (totalIncome.compareTo(DashboardApiService.MIN_VARIATION_BASE) < 0) {
+            return null;
+        }
+        return calculatePercentage(netBalance, totalIncome);
     }
 
     private static double calculatePercentage(BigDecimal part, BigDecimal total) {

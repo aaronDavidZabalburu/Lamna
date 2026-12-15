@@ -8,9 +8,11 @@ public record DashboardResponse(
         BigDecimal monthlyIncome,
         BigDecimal monthlyExpenses,
         BigDecimal monthlyNet,
-        double balanceVariationPercent,
-        double incomeVariationPercent,
-        double expensesVariationPercent,
+        // Porcentajes de variación frente al mes anterior; null cuando la base
+        // anterior es demasiado pequeña para que el porcentaje tenga sentido
+        Double balanceVariationPercent,
+        Double incomeVariationPercent,
+        Double expensesVariationPercent,
         List<AccountResponse> accounts,
         List<TransactionResponse> recentTransactions
 ) {

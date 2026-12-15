@@ -127,8 +127,13 @@ export function DashboardPage() {
 
   const data = dashboardQuery.data;
   const greeting = getTimeGreeting(user?.name);
-  const variation = data?.balanceVariationPercent ?? 0;
-  const variationIcon = variation > 0 ? 'trending_up' : variation < 0 ? 'trending_down' : 'remove';
+  const variation = data?.balanceVariationPercent ?? null;
+  const variationIcon =
+    variation === null || variation === 0
+      ? 'remove'
+      : variation > 0
+        ? 'trending_up'
+        : 'trending_down';
 
   return (
     <>
@@ -219,10 +224,12 @@ export function DashboardPage() {
                   </button>
                 </div>
 
-                <span className="inline-flex items-center gap-1 rounded-full bg-current/12 px-3 py-1 text-xs font-semibold tabular-nums">
-                  <Icon name={variationIcon} size={15} />
-                  <span>{formatVariationPercent(variation)} vs. mes ant.</span>
-                </span>
+                {variation !== null && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-current/12 px-3 py-1 text-xs font-semibold tabular-nums">
+                    <Icon name={variationIcon} size={15} />
+                    <span>{formatVariationPercent(variation)} vs. mes ant.</span>
+                  </span>
+                )}
               </div>
 
               <div className="text-4xl font-bold tracking-tight tabular-nums sm:text-[2.75rem]">
@@ -260,9 +267,11 @@ export function DashboardPage() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
                     <Icon name="arrow_downward" size={18} />
                   </span>
-                  <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary">
-                    {formatVariationPercent(data.incomeVariationPercent)}
-                  </span>
+                  {data.incomeVariationPercent !== null && (
+                    <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary">
+                      {formatVariationPercent(data.incomeVariationPercent)}
+                    </span>
+                  )}
                 </div>
                 <div>
                   <p className="text-xs font-medium text-text-muted">Ingresos del mes</p>
@@ -285,9 +294,11 @@ export function DashboardPage() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-danger-container text-on-danger-container">
                     <Icon name="arrow_upward" size={18} />
                   </span>
-                  <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-danger">
-                    {formatVariationPercent(data.expensesVariationPercent)}
-                  </span>
+                  {data.expensesVariationPercent !== null && (
+                    <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-danger">
+                      {formatVariationPercent(data.expensesVariationPercent)}
+                    </span>
+                  )}
                 </div>
                 <div>
                   <p className="text-xs font-medium text-text-muted">Gastos del mes</p>

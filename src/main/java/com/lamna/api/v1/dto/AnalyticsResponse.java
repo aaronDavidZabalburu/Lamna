@@ -12,7 +12,10 @@ public record AnalyticsResponse(
         BigDecimal totalIncome,
         BigDecimal totalExpenses,
         BigDecimal netBalance,
-        double savingsRate,
+        // Tasa de ahorro; null cuando los ingresos del período son demasiado
+        // pequeños para que el porcentaje tenga sentido (mismo criterio que
+        // las variaciones del dashboard)
+        Double savingsRate,
         List<CategoryBreakdownItem> expensesByCategory,
         List<CategoryBreakdownItem> incomeByCategory,
         List<TimelinePoint> timeline
