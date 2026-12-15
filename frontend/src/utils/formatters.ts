@@ -70,6 +70,26 @@ export function formatSignedCurrency(amount: number, sign: '+' | '-', hide = fal
   return `${sign}${EUR_FORMATTER.format(Math.abs(amount))}`;
 }
 
+/**
+ * Importe partido en parte entera y decimales, para la cifra protagonista
+ * del dashboard (decimales pequeños y atenuados, estilo fintech premium).
+ */
+export function formatCurrencyParts(amount: number): { entero: string; decimales: string } {
+  const parts = EUR_FORMATTER.formatToParts(amount);
+  let entero = '';
+  let decimales = '';
+  for (const part of parts) {
+    if (part.type === 'fraction') {
+      decimales = part.value;
+    } else if (part.type === 'decimal') {
+      decimales = part.value + decimales;
+    } else if (part.type !== 'currency' && part.type !== 'literal') {
+      entero += part.value;
+    }
+  }
+  return { entero, decimales };
+}
+
 export function formatVariationPercent(value: number): string {
   const rounded = Number.isFinite(value) ? value : 0;
   const sign = rounded > 0 ? '+' : '';
