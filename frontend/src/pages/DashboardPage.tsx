@@ -6,6 +6,8 @@ import { motion } from 'motion/react';
 import { banksApi, dashboardApi, type BankInfo, type DashboardResponse, type TransactionResponse } from '@/api';
 import { BankLogo } from '@/components/bank/BankLogo';
 import { BackExitDialog } from '@/components/layout/BackExitDialog';
+import { useQuickAction } from '@/components/layout/AppShell';
+import type { QuickActionMode } from '@/components/layout/QuickActionSheet';
 import { InstallPwaBanner } from '@/components/pwa/InstallPwaBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -189,6 +191,45 @@ function ComoVoyCard({
   );
 }
 
+/**
+ * Acciones rápidas circulares bajo el balance (referencias v3):
+ * gasto, ingreso, transferencia y escaneo de ticket en un toque.
+ */
+function AccionesRapidas() {
+  const { openQuickAction } = useQuickAction();
+  const acciones: Array<{ mode: QuickActionMode; label: string; icon: string }> = [
+    { mode: 'GASTO', label: 'Gasto', icon: 'arrow_upward' },
+    { mode: 'INGRESO', label: 'Ingreso', icon: 'arrow_downward' },
+    { mode: 'TRANSFER', label: 'Transferir', icon: 'swap_horiz' },
+    { mode: 'TICKET', label: 'Ticket', icon: 'document_scanner' },
+  ];
+
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+      className="grid grid-cols-4 gap-3"
+      aria-label="Acciones rápidas"
+    >
+      {acciones.map((accion) => (
+        <motion.button
+          key={accion.mode}
+          type="button"
+          whileTap={{ scale: 0.93 }}
+          onClick={() => openQuickAction(accion.mode)}
+          className="flex cursor-pointer flex-col items-center gap-2 rounded-[20px] bg-surface-container px-2 py-3.5 shadow-card ring-1 ring-white/40 transition-colors hover:bg-surface-container-high dark:ring-white/5"
+        >
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-container text-on-accent-container">
+            <Icon name={accion.icon} size={21} />
+          </span>
+          <span className="text-xs font-semibold text-text-primary">{accion.label}</span>
+        </motion.button>
+      ))}
+    </motion.section>
+  );
+}
+
 export function DashboardPage() {
   const { user } = useAuth();
   const { resolvedTheme, setMode } = useTheme();
@@ -350,6 +391,9 @@ export function DashboardPage() {
                 </span>
               </div>
             </Card>
+
+            {/* 3b. Acciones rápidas */}
+            <AccionesRapidas />
 
             {/* 4. ¿Cómo voy este mes? */}
             <ComoVoyCard data={data} hideBalances={hideBalances} />
