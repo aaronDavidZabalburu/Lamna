@@ -4,6 +4,7 @@ import type {
   CreateTransferRequest,
   PagedResponse,
   TransactionQueryParams,
+  BulkCreateTransactionsResponse,
   TransactionResponse,
   UpdateTransactionRequest,
 } from './types';
@@ -38,6 +39,9 @@ export const transactionsApi = {
 
   remove: (id: string) =>
     httpClient.delete<void>(`/api/v1/transactions/${encodeURIComponent(id)}`),
+
+  createBulk: (items: CreateTransactionRequest[]) =>
+    httpClient.post<BulkCreateTransactionsResponse>('/api/v1/transactions/bulk', { items }),
 
   createTransfer: (payload: CreateTransferRequest) =>
     httpClient.post<TransactionResponse[]>('/api/v1/transactions/transfers', payload),

@@ -1,5 +1,7 @@
 package com.lamna.api.v1.controller;
 
+import com.lamna.api.v1.dto.BulkCreateTransactionsRequest;
+import com.lamna.api.v1.dto.BulkCreateTransactionsResponse;
 import com.lamna.api.v1.dto.CreateTransactionRequest;
 import com.lamna.api.v1.dto.CreateTransferRequest;
 import com.lamna.api.v1.dto.PagedResponse;
@@ -86,6 +88,35 @@ public class TransactionApiController {
 
         TransactionResponse created = transactionApiService.createTransaction(usuario.getId(), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    /**
+     * Importación de extracto bancario (v3): crea el lote revisado en la
+     * vista previa. Cada movimiento va en su propia transacción; los que
+     * fallen se cuentan y se devuelven como errores sin tumbar el resto.
+     */
+    @PostMapping("/bulk")
+    public ResponseEntity<BulkCreateTransactionsResponse> createTransactionsBulk(
+            @AuthenticationPrincipal OAuth2User oauth2User,
+            @Valid @RequestBody BulkCreateTransactionsRequest request
+    ) {
+        Usuario usuario = currentUserResolver.requireUser(oauth2User);
+        log.info("POST /api/v1/transactions/bulk para {}: {} movimientos",
+                usuario.getEmail(), request.items().size());
+
+        int created = 0;
+        java.util.List<String> errors = new java.util.ArrayList<>();
+        for (CreateTransactionRequest item : request.items()) {
+            try {
+                transactionApiService.createTransaction(usuario.getId(), item);
+                created++;
+            } catch (RuntimeException ex) {
+                errors.add(item.concept() + ": " + ex.getMessage());
+            }
+        }
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new BulkCreateTransactionsResponse(created, errors.size(), errors));
     }
 
     @PutMapping("/{id}")
