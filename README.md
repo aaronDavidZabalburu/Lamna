@@ -28,6 +28,7 @@
 
 - **Experiencia Mobile-First e Instalable (PWA):** Diseñada para usarse con una sola mano en **iOS y Android** con estética **Material Design 3 (Google Pixel)**, modo claro/oscuro por elevación tonal, navegación inferior con botón central `+` (*Bottom Sheets* táctiles), modo privacidad de saldos (`•••• €`), protección ante salida accidental y correcciones específicas para Safari en iPhone (*safe-area* y anti-zoom).
 - **Gestión Personal y en Pareja:** Cuentas individuales y compartidas mediante códigos de invitación (`LMN`), transferencias entre cuentas con bloqueo pesimista determinista, control anti-IDOR y categorías personalizadas con iconos y colores.
+- **Dashboard «¿Cómo voy este mes?»:** Tarjeta de ritmo que compara el porcentaje de ingresos gastado con el porcentaje de mes transcurrido, con gasto medio diario y proyección de cierre, sobre un kit visual propio de tarjetas y botones con micro-interacciones.
 - **Catálogo de 38 Bancos de España y Banca Online:** Identificación visual con los logotipos oficiales de cada entidad, empaquetados en local (`frontend/public/icons/banks/`) para funcionar sin conexión y sin llamadas a terceros: entidades tradicionales (BBVA, Santander, CaixaBank, Sabadell, Kutxabank, Bankinter, Unicaja, Abanca, Ibercaja...) y banca online/inversión (Revolut, Trade Republic, ING, N26, Wise, PayPal...). Los logotipos pertenecen a sus respectivos propietarios y solo se usan para identificar las cuentas del usuario.
 - **Asesor Financiero IA con Streaming SSE (`Lamna AI`):**
   - Chat conversacional con historial persistente y respuestas en tiempo real vía **Server-Sent Events** (`text/event-stream`).
@@ -47,7 +48,7 @@
 | **Backend** | Java 21 · Spring Boot 3.4 · Spring Security 6 (OAuth2 BFF + SPA CSRF) · Spring Data JPA / Hibernate |
 | **Inteligencia Artificial** | Spring AI (`spring-ai-starter-model-google-genai`, `spring-ai-starter-model-ollama`) · SSE Streaming |
 | **Frontend (SPA / PWA)** | React 19 · TypeScript 5.8 · Vite 6 · Tailwind CSS v4 · React Router 7 · TanStack Query 5 |
-| **UI, Movimiento y Gráficos** | Material Design 3 (Pixel) · Motion · Vaul (Bottom Sheets) · Recharts 3 · NumberFlow · Lenis · Sonner |
+| **UI, Movimiento y Gráficos** | Material Design 3 (Pixel) · Kit de componentes propio (Button/Card/Chip/ProgressBar con `class-variance-authority` + `clsx` + `tailwind-merge`) · Motion · Vaul (Bottom Sheets) · Recharts 3 · NumberFlow · Lenis · Sonner |
 | **Base de Datos** | MySQL 8.0 (Docker con volumen persistente) |
 | **Infraestructura y Despliegue** | Docker Multi-Stage (`x86_64` y `ARM64`) · Cloudflare Tunnel (`tunnel`) · Caddy 2.8 (`vps`) |
 | **Build y Calidad** | Apache Maven 3.9 · Lombok · Jakarta Bean Validation · JUnit 5 / Mockito / MockMvc |

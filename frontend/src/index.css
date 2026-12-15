@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
 
+/* Modo oscuro por atributo (ThemeContext pone data-theme en <html>) */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 @theme inline {
   --color-surface: var(--surface);
   --color-surface-container: var(--surface-container);
@@ -23,6 +26,11 @@
   --font-sans: var(--font-sans);
   --radius-card: var(--radius-card);
   --radius-card-sm: var(--radius-card-sm);
+
+  /* Sombras del kit visual v3 */
+  --shadow-card: var(--shadow-card);
+  --shadow-card-elevated: var(--shadow-card-elevated);
+  --shadow-hero: var(--shadow-hero);
 }
 
 /* ==========================================================================
@@ -140,6 +148,35 @@ a,
 [data-theme='dark'] .hero-balance-card {
   background-color: var(--primary-container);
   color: var(--on-primary-container);
+}
+
+/* ==========================================================================
+   Kit visual v3: tarjeta hero con degradado de marca y brillo
+   ========================================================================== */
+
+.hero-card {
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgb(255 255 255 / 0.22) 0%, transparent 55%),
+    radial-gradient(90% 140% at 0% 110%, rgb(0 0 0 / 0.18) 0%, transparent 55%),
+    linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 72%, #063827) 100%);
+  color: var(--on-primary);
+}
+
+[data-theme='dark'] .hero-card {
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgb(116 224 176 / 0.20) 0%, transparent 55%),
+    radial-gradient(90% 140% at 0% 110%, rgb(0 0 0 / 0.35) 0%, transparent 55%),
+    linear-gradient(135deg, var(--primary-container) 0%, color-mix(in srgb, var(--primary-container) 65%, #04150e) 100%);
+  color: var(--on-primary-container);
+}
+
+/* Halo decorativo para tarjetas destacadas */
+.card-glow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(80% 60% at 50% 0%, rgb(116 224 176 / 0.10) 0%, transparent 70%);
 }
 
 /* Carrusel táctil horizontal sin barra de scroll visible */
