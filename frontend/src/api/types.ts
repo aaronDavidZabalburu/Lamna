@@ -305,3 +305,9 @@ export interface CreateGoalRequest {
   savedAmount?: number;
   targetDate?: string | null;
 }
+
+export interface BulkCreateTransactionsResponse {
+  created: number;
+  failed: number;
+  errors: string[];
+}

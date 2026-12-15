@@ -15,6 +15,7 @@ import { BankLogo } from '@/components/bank/BankLogo';
 import { useQuickAction } from '@/components/layout/AppShell';
 import { TransactionEditSheet } from '@/components/transactions/TransactionEditSheet';
 import { RecurringSheet } from '@/components/recurring/RecurringSheet';
+import { ImportSheet } from '@/components/import/ImportSheet';
 import { Icon } from '@/components/ui/Icon';
 import { BotonCabecera, CabeceraPagina, HojaPagina, Pagina } from '@/components/layout/Pagina';
 import { usePrivacy } from '@/context/PrivacyContext';
@@ -48,6 +49,7 @@ function getMonthBounds(year: number, monthIndex: number): { from: string; to: s
 
 export function TransactionsPage() {
   const [recurringOpen, setRecurringOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const { hideBalances } = usePrivacy();
   const { openQuickAction } = useQuickAction();
 
@@ -334,6 +336,15 @@ export function TransactionsPage() {
 
             <button
               type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-primary-container px-4 py-2 text-xs font-semibold text-on-primary-container transition-opacity hover:opacity-90"
+            >
+              <Icon name="upload_file" size={15} />
+              <span>Importar extracto</span>
+            </button>
+
+            <button
+              type="button"
               onClick={exportCsv}
               disabled={exporting}
               className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-surface-container px-4 py-2 text-xs font-semibold text-text-muted transition-colors hover:bg-surface-container-high hover:text-text-primary disabled:opacity-50"
@@ -564,6 +575,7 @@ export function TransactionsPage() {
       {/* Bottom Sheet de edición / eliminación */}
       <TransactionEditSheet transaction={editingTx} onClose={() => setEditingTx(null)} />
       <RecurringSheet open={recurringOpen} onOpenChange={setRecurringOpen} />
+      <ImportSheet open={importOpen} onOpenChange={setImportOpen} />
     </>
   );
 }
