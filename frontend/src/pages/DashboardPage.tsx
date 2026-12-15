@@ -16,6 +16,7 @@ import { Icon } from '@/components/ui/Icon';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { GoalsCard } from '@/components/goals/GoalsCard';
+import { AlertsCard } from '@/components/alerts/AlertsCard';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useBackExitGuard } from '@/hooks/useBackExitGuard';
@@ -516,6 +517,7 @@ export function DashboardPage() {
               <>
                 <AccionesRapidas />
 
+                <AlertsCard />
                 <ComoVoyCard data={data} hideBalances={hideBalances} />
 
                 <GoalsCard />
