@@ -8,6 +8,13 @@ export interface ParsedMovement {
   date: string; // yyyy-MM-dd
   concept: string;
   amount: number; // con signo: negativo = gasto
+  balance?: number; // saldo tras el movimiento, si el extracto lo trae
+}
+
+export interface ParsedStatement {
+  movements: ParsedMovement[];
+  /** Saldo final según el extracto, si se ha podido detectar. */
+  finalBalance: number | null;
 }
 
 /** Importe español: -1.234,56 € / 20,00 / -85.57 */
@@ -145,7 +152,7 @@ export function parsePdfText(text: string): ParsedMovement[] {
   const lines = text.split(/\r?\n/);
   const movements: ParsedMovement[] = [];
   const mainRe =
-    /(\d{2}\/\d{2}\/\d{4})\s+(.+?)\s+(-?[\d.]+,\d{2})\s*€?\s+-?[\d.]+,\d{2}\s*€?\s*$/;
+    /(\d{2}\/\d{2}\/\d{4})\s+(.+?)\s+(-?[\d.]+,\d{2})\s*€?\s+(-?[\d.]+,\d{2})\s*€?\s*$/;
   const detailRe = /Fecha valor\s+\d{2}\/\d{2}\/\d{4}\s+(.+)$/;
 
   for (let i = 0; i < lines.length; i++) {
@@ -166,16 +173,16 @@ export function parsePdfText(text: string): ParsedMovement[] {
         concept = `${concept} · ${cleanDetail}`;
       }
     }
-    movements.push({ date, concept, amount });
+    movements.push({ date, concept, amount, balance: parseSpanishAmount(match[4]) ?? undefined });
   }
   return movements;
 }
 
-export async function parseStatementFile(file: File): Promise<ParsedMovement[]> {
+export async function parseStatementFile(file: File): Promise<ParsedStatement> {
   const name = file.name.toLowerCase();
 
   if (name.endsWith('.csv') || name.endsWith('.txt')) {
-    return parseCsvText(await file.text());
+    return { movements: parseCsvText(await file.text()), finalBalance: null };
   }
 
   if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
@@ -187,7 +194,10 @@ export async function parseStatementFile(file: File): Promise<ParsedMovement[]> 
       raw: false,
       defval: '',
     });
-    return movementsFromRows(rows.map((r) => r.map((c) => String(c ?? ''))));
+    return {
+      movements: movementsFromRows(rows.map((r) => r.map((c) => String(c ?? '')))),
+      finalBalance: null,
+    };
   }
 
   if (name.endsWith('.pdf')) {
@@ -221,7 +231,13 @@ export async function parseStatementFile(file: File): Promise<ParsedMovement[]> 
         );
       text += pageLines.join('\n') + '\n';
     }
-    return parsePdfText(text);
+    const movements = parsePdfText(text);
+    // El extracto viene de más reciente a más antiguo: el saldo final es
+    // el del movimiento con la fecha más alta.
+    const latest = [...movements]
+      .filter((m) => m.balance !== undefined)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    return { movements, finalBalance: latest?.balance ?? null };
   }
 
   throw new Error('Formato no soportado: usa CSV, Excel o PDF');

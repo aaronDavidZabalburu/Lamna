@@ -80,6 +80,8 @@ export function ImportSheet({ open, onOpenChange, initialAccountId }: ImportShee
   const [fileName, setFileName] = useState('');
   const [accountId, setAccountId] = useState('');
   const [rows, setRows] = useState<PreviewRow[]>([]);
+  const [finalBalance, setFinalBalance] = useState<number | null>(null);
+  const [adjustBalance, setAdjustBalance] = useState(true);
   const [parsing, setParsing] = useState(false);
 
   const accountsQuery = useQuery({
@@ -131,10 +133,12 @@ export function ImportSheet({ open, onOpenChange, initialAccountId }: ImportShee
     setParsing(true);
     setFileName(file.name);
     try {
-      const movements = await parseStatementFile(file);
+      const { movements, finalBalance: detectedBalance } = await parseStatementFile(file);
+      setFinalBalance(detectedBalance);
       if (movements.length === 0) {
         toast.error('No he encontrado movimientos en ese archivo');
         setRows([]);
+        setFinalBalance(null);
         return;
       }
       const otrosKey =
@@ -217,20 +221,42 @@ export function ImportSheet({ open, onOpenChange, initialAccountId }: ImportShee
     }
   };
 
+  const selectedAccount = accounts.find((a) => a.id === accountId);
+  const balanceAdjustment =
+    finalBalance !== null && selectedAccount
+      ? Math.round((finalBalance - (selectedAccount.balance + selectedTotal)) * 100) / 100
+      : 0;
+
   const importMutation = useMutation({
-    mutationFn: () =>
-      transactionsApi.createBulk(
-        [...selectedRows]
-          .sort((a, b) => a.date.localeCompare(b.date))
-          .map((r) => ({
+    mutationFn: async () => {
+      const items = [...selectedRows]
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((r) => ({
           accountId,
           concept: r.concept.slice(0, 255),
           amount: Math.abs(r.amount),
           type: r.amount >= 0 ? ('INGRESO' as const) : ('GASTO' as const),
           category: r.category,
           date: r.date,
-          })),
-      ),
+        }));
+      // El extracto trae el saldo final pero no el inicial: si la cuenta
+      // parte de otro saldo, se crea un ajuste fechado antes del primer
+      // movimiento para que el saldo cuadre con el banco.
+      if (adjustBalance && balanceAdjustment !== 0 && selectedRows.length > 0) {
+        const firstDate = [...selectedRows].sort((a, b) => a.date.localeCompare(b.date))[0].date;
+        const dayBefore = new Date(`${firstDate}T00:00:00`);
+        dayBefore.setDate(dayBefore.getDate() - 1);
+        items.unshift({
+          accountId,
+          concept: 'Saldo inicial (ajuste del extracto)',
+          amount: Math.abs(balanceAdjustment),
+          type: balanceAdjustment >= 0 ? ('INGRESO' as const) : ('GASTO' as const),
+          category: rows[0]?.category ?? 'OTROS',
+          date: dayBefore.toISOString().slice(0, 10),
+        });
+      }
+      return transactionsApi.createBulk(items);
+    },
     onSuccess: async (res) => {
       await invalidateFinancialQueries(queryClient);
       if (res.failed > 0) {
@@ -242,6 +268,7 @@ export function ImportSheet({ open, onOpenChange, initialAccountId }: ImportShee
       }
       setRows([]);
       setFileName('');
+      setFinalBalance(null);
       onOpenChange(false);
     },
     onError: (err) => {
@@ -418,6 +445,35 @@ export function ImportSheet({ open, onOpenChange, initialAccountId }: ImportShee
                     );
                   })}
                 </div>
+
+                {finalBalance !== null && balanceAdjustment !== 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAdjustBalance((prev) => !prev)}
+                    className="mt-4 flex w-full cursor-pointer items-start gap-3 rounded-[18px] bg-surface-container-high px-4 py-3 text-left"
+                  >
+                    <span
+                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+                        adjustBalance
+                          ? 'bg-primary text-on-primary'
+                          : 'bg-surface-container text-text-muted'
+                      }`}
+                    >
+                      <Icon name={adjustBalance ? 'check' : 'add'} size={14} />
+                    </span>
+                    <span className="text-xs leading-relaxed text-text-muted">
+                      El extracto termina con saldo{' '}
+                      <strong className="text-text-primary tabular-nums">
+                        {formatCurrency(finalBalance, hideBalances)}
+                      </strong>
+                      . Crear un ajuste de saldo inicial de{' '}
+                      <strong className="text-text-primary tabular-nums">
+                        {formatCurrency(balanceAdjustment, hideBalances)}
+                      </strong>{' '}
+                      para que la cuenta cuadre con el banco.
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"
