@@ -25,6 +25,7 @@ import { BankLogo } from '@/components/bank/BankLogo';
 import { Icon } from '@/components/ui/Icon';
 import { CabeceraPagina, HojaPagina, Pagina } from '@/components/layout/Pagina';
 import { BudgetsCard } from '@/components/budgets/BudgetsCard';
+import { MonthlySummaryCard } from '@/components/summary/MonthlySummaryCard';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { formatCurrency, getCategoryIcon } from '@/utils/formatters';
 
@@ -232,6 +233,7 @@ export function AnalyticsPage() {
         }
       />
       <HojaPagina>
+      <MonthlySummaryCard />
       <BudgetsCard />
       {/* Navegador de fecha + filtro de cuentas */}
       <div className="flex flex-col gap-3">
