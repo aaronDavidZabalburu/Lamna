@@ -199,19 +199,25 @@ export async function parseStatementFile(file: File): Promise<ParsedMovement[]> 
     for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
       const page = await doc.getPage(pageNum);
       const content = await page.getTextContent();
-      // Reconstruir líneas agrupando por coordenada Y
-      const byY = new Map<number, { x: number; str: string }[]>();
+      // Reconstruir líneas agrupando por coordenada Y con tolerancia:
+      // en el PDF de BBVA los importes van unos puntos por encima de la
+      // fecha y el concepto, y sin tolerancia quedan en otra línea.
+      const TOLERANCE = 6;
+      const lineBuckets: { y: number; parts: { x: number; str: string }[] }[] = [];
       for (const item of content.items) {
-        if (!('str' in item)) continue;
-        const y = Math.round(item.transform[5]);
-        const bucket = byY.get(y) ?? [];
-        bucket.push({ x: item.transform[4], str: item.str });
-        byY.set(y, bucket);
+        if (!('str' in item) || !item.str.trim()) continue;
+        const y = item.transform[5];
+        const bucket = lineBuckets.find((b) => Math.abs(b.y - y) <= TOLERANCE);
+        if (bucket) {
+          bucket.parts.push({ x: item.transform[4], str: item.str });
+        } else {
+          lineBuckets.push({ y, parts: [{ x: item.transform[4], str: item.str }] });
+        }
       }
-      const pageLines = [...byY.entries()]
-        .sort((a, b) => b[0] - a[0])
-        .map(([, parts]) =>
-          parts.sort((a, b) => a.x - b.x).map((p) => p.str).join('  '),
+      const pageLines = lineBuckets
+        .sort((a, b) => b.y - a.y)
+        .map((bucket) =>
+          bucket.parts.sort((a, b) => a.x - b.x).map((p) => p.str).join('  '),
         );
       text += pageLines.join('\n') + '\n';
     }
