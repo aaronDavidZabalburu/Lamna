@@ -88,6 +88,53 @@ export function QuickActionSheet({
   const accounts = accountsQuery.data ?? [];
   const categories = categoriesQuery.data?.categories ?? [];
 
+  // Registro exprés: movimientos recientes para sugerir conceptos y repetir
+  const recentQuery = useQuery({
+    queryKey: ['transactions', 'recent-quick'],
+    queryFn: ({ signal }) => transactionsApi.list({ page: 0, size: 40 }, signal),
+    enabled: open,
+  });
+  const recentTxs = (recentQuery.data?.content ?? []).filter((t) => !t.transferGroupId);
+  const lastTx = recentTxs.find((t) => t.type === (mode === 'INGRESO' ? 'INGRESO' : 'GASTO'));
+  const frequentConcepts = (() => {
+    const type = mode === 'INGRESO' ? 'INGRESO' : 'GASTO';
+    const counts = new Map<string, { concept: string; category: string; accountId: string | null; count: number }>();
+    for (const t of recentTxs) {
+      if (t.type !== type) continue;
+      const key = t.concept.trim().toLowerCase();
+      const entry = counts.get(key);
+      if (entry) entry.count += 1;
+      else counts.set(key, { concept: t.concept, category: t.category, accountId: t.accountId, count: 1 });
+    }
+    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 6);
+  })();
+
+  const applyFrequent = (item: { concept: string; category: string; accountId: string | null }) => {
+    setConcept(item.concept);
+    setCategory(item.category);
+    if (item.accountId && accounts.some((a) => a.id === item.accountId)) {
+      setAccountId(item.accountId);
+    }
+  };
+
+  const repeatLast = () => {
+    if (!lastTx) return;
+    setAmountInput(String(lastTx.amount).replace('.', ','));
+    applyFrequent(lastTx);
+  };
+
+  // Al escribir un concepto conocido, la categoría se sugiere sola
+  const handleConceptChange = (value: string) => {
+    setConcept(value);
+    const key = value.trim().toLowerCase();
+    if (key.length < 3) return;
+    const match = recentTxs.find(
+      (t) => t.type === (mode === 'INGRESO' ? 'INGRESO' : 'GASTO') &&
+        t.concept.trim().toLowerCase().startsWith(key),
+    );
+    if (match) setCategory(match.category);
+  };
+
   // Sincronizar modo inicial o precarga cuando se abre el sheet
   useEffect(() => {
     if (!open) {
@@ -111,7 +158,10 @@ export function QuickActionSheet({
       return;
     }
     if (!accountId || !accounts.some((a) => a.id === accountId)) {
-      setAccountId(accounts[0].id);
+      const lastUsed = localStorage.getItem('lamna:lastAccountId');
+      setAccountId(
+        lastUsed && accounts.some((a) => a.id === lastUsed) ? lastUsed : accounts[0].id,
+      );
     }
     if (!sourceAccountId || !accounts.some((a) => a.id === sourceAccountId)) {
       setSourceAccountId(accounts[0].id);
@@ -175,6 +225,7 @@ export function QuickActionSheet({
       });
     },
     onSuccess: async () => {
+      localStorage.setItem('lamna:lastAccountId', accountId);
       await invalidateFinancialQueries(queryClient);
       toast.success(mode === 'INGRESO' ? 'Ingreso guardado correctamente' : 'Gasto guardado correctamente');
       resetForms();
@@ -375,6 +426,7 @@ export function QuickActionSheet({
                       autoComplete="off"
                       placeholder="0,00"
                       value={amountInput}
+                      autoFocus
                       onChange={(e) => setAmountInput(e.target.value)}
                       className={`w-44 bg-transparent text-center text-4xl font-bold tracking-tight tabular-nums outline-none placeholder:text-text-muted/45 ${
                         mode === 'INGRESO' ? 'text-primary' : 'text-text-primary'
@@ -400,7 +452,7 @@ export function QuickActionSheet({
                           : 'Ej. Mercadona, gasolina, cena…'
                       }
                       value={concept}
-                      onChange={(e) => setConcept(e.target.value)}
+                      onChange={(e) => handleConceptChange(e.target.value)}
                       className="min-w-0 flex-1 bg-transparent py-1.5 text-base text-text-primary outline-none placeholder:text-text-muted"
                     />
                     <button
@@ -421,6 +473,35 @@ export function QuickActionSheet({
                     </button>
                   </div>
                 </div>
+
+                {/* Registro exprés: frecuentes y repetir último */}
+                {(frequentConcepts.length > 0 || lastTx) && (
+                  <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-0.5">
+                    {lastTx && (
+                      <button
+                        type="button"
+                        onClick={repeatLast}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-accent-container px-3.5 py-2 text-xs font-semibold text-on-accent-container transition-opacity hover:opacity-90"
+                      >
+                        <Icon name="replay" size={15} />
+                        <span>
+                          Repetir último · {formatCurrency(lastTx.amount, hideBalances)}
+                        </span>
+                      </button>
+                    )}
+                    {frequentConcepts.map((item) => (
+                      <button
+                        key={item.concept}
+                        type="button"
+                        onClick={() => applyFrequent(item)}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-surface-container-high px-3.5 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-container-highest"
+                      >
+                        <Icon name="bolt" filled size={14} className="text-accent" />
+                        <span>{item.concept}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {/* Selector horizontal de Cuenta bancaria */}
                 <div className="flex flex-col gap-2">
@@ -503,14 +584,40 @@ export function QuickActionSheet({
                   <label htmlFor="qa-date" className="px-1 text-xs font-semibold text-text-muted">
                     Fecha
                   </label>
-                  <input
-                    id="qa-date"
-                    type="date"
-                    max={todayIsoDate()}
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="w-full rounded-full bg-surface-container-high px-4 py-3 text-base text-text-primary outline-none focus:bg-surface-container-highest"
-                  />
+                  <div className="flex items-center gap-2">
+                    {[
+                      { label: 'Hoy', value: todayIsoDate() },
+                      {
+                        label: 'Ayer',
+                        value: (() => {
+                          const d = new Date();
+                          d.setDate(d.getDate() - 1);
+                          return d.toISOString().slice(0, 10);
+                        })(),
+                      },
+                    ].map((chip) => (
+                      <button
+                        key={chip.label}
+                        type="button"
+                        onClick={() => setDate(chip.value)}
+                        className={`cursor-pointer rounded-full px-4 py-2.5 text-xs font-semibold transition-colors ${
+                          date === chip.value
+                            ? 'bg-primary text-on-primary'
+                            : 'bg-surface-container-high text-text-primary hover:bg-surface-container-highest'
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                    <input
+                      id="qa-date"
+                      type="date"
+                      max={todayIsoDate()}
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      className="min-w-0 flex-1 rounded-full bg-surface-container-high px-4 py-2.5 text-base text-text-primary outline-none focus:bg-surface-container-highest"
+                    />
+                  </div>
                 </div>
 
                 {/* Botón Guardar */}
