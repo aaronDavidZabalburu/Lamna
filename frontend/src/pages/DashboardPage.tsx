@@ -433,9 +433,9 @@ export function DashboardPage() {
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => openQuickAction('GASTO')}
-                className="inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-full bg-white py-1.5 pl-1.5 pr-6 text-sm font-bold text-[#0B2E1D] shadow-card-elevated"
+                className="inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-full bg-white py-1.5 pl-1.5 pr-6 text-sm font-bold text-[#241047] shadow-card-elevated"
               >
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0B2E1D] text-accent">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#241047] text-accent">
                   <Icon name="arrow_upward" size={18} />
                 </span>
                 Nuevo gasto

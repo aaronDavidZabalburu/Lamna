@@ -88,7 +88,7 @@ export function BotonCabecera({
       aria-label={ariaLabel}
       className={
         variante === 'blanco'
-          ? 'inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-[#0B2E1D] shadow-card-elevated'
+          ? 'inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-[#241047] shadow-card-elevated'
           : 'inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white/14 px-5 text-sm font-bold text-white backdrop-blur-md transition-colors hover:bg-white/20'
       }
     >

@@ -48,7 +48,7 @@
 | **Backend** | Java 21 · Spring Boot 3.4 · Spring Security 6 (OAuth2 BFF + SPA CSRF) · Spring Data JPA / Hibernate |
 | **Inteligencia Artificial** | Spring AI (`spring-ai-starter-model-google-genai`, `spring-ai-starter-model-ollama`) · SSE Streaming |
 | **Frontend (SPA / PWA)** | React 19 · TypeScript 5.8 · Vite 6 · Tailwind CSS v4 · React Router 7 · TanStack Query 5 |
-| **UI, Movimiento y Gráficos** | Identidad verde profundo + lima (oscuro protagonista, claro equivalente) · Kit de componentes propio (Button/Card/Chip/ProgressBar con `class-variance-authority` + `clsx` + `tailwind-merge`) · Motion · Vaul (Bottom Sheets) · Recharts 3 · NumberFlow · Lenis · Sonner |
+| **UI, Movimiento y Gráficos** | Identidad violeta oscuro + lavanda (oscuro protagonista, claro equivalente) · Kit de componentes propio (Button/Card/Chip/ProgressBar con `class-variance-authority` + `clsx` + `tailwind-merge`) · Motion · Vaul (Bottom Sheets) · Recharts 3 · NumberFlow · Lenis · Sonner |
 | **Base de Datos** | MySQL 8.0 (Docker con volumen persistente) |
 | **Infraestructura y Despliegue** | Docker Multi-Stage (`x86_64` y `ARM64`) · Cloudflare Tunnel (`tunnel`) · Caddy 2.8 (`vps`) |
 | **Build y Calidad** | Apache Maven 3.9 · Lombok · Jakarta Bean Validation · JUnit 5 / Mockito / MockMvc |
