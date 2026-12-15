@@ -114,7 +114,7 @@ export function LandingPage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <a href="#top" className="inline-flex items-center gap-2.5">
             <img
-              src="/icons/logo-transparente.svg"
+              src="/icons/logo-transparente.svg?v=4"
               alt="Lamna"
               width={32}
               height={32}
@@ -220,7 +220,7 @@ export function LandingPage() {
                 <div className="flex items-center justify-between px-1 pt-0.5">
                   <div className="flex items-center gap-2">
                     <img
-                      src="/icons/logo-movil.svg"
+                      src="/icons/logo-movil.svg?v=4"
                       alt=""
                       width={26}
                       height={26}
@@ -489,7 +489,7 @@ export function LandingPage() {
             className="flex flex-col items-center gap-6 rounded-[24px] bg-primary-container px-6 py-12 text-center text-on-primary-container sm:px-10 sm:py-16"
           >
             <img
-              src="/icons/logo-movil.svg"
+              src="/icons/logo-movil.svg?v=4"
               alt="Lamna AI"
               width={64}
               height={64}
@@ -520,7 +520,7 @@ export function LandingPage() {
         <div className="flex flex-col items-center justify-between gap-4 rounded-[24px] bg-surface-container px-6 py-5 sm:flex-row">
           <div className="flex items-center gap-2.5">
             <img
-              src="/icons/logo-transparente.svg"
+              src="/icons/logo-transparente.svg?v=4"
               alt="Lamna"
               width={24}
               height={24}

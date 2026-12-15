@@ -153,7 +153,7 @@ export function AppShell() {
           <div className="flex flex-col gap-6">
             <NavLink to="/dashboard" className="flex items-center gap-3 px-2">
               <img
-                src="/icons/logo-transparente.svg"
+                src="/icons/logo-transparente.svg?v=4"
                 alt="Lamna"
                 width={34}
                 height={34}

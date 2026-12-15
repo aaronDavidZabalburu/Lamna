@@ -344,7 +344,7 @@ export function AiPage() {
             <div className="my-auto flex flex-col items-center gap-6 py-8 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-[22px] bg-primary-container">
                 <img
-                  src="/icons/logo-transparente.svg"
+                  src="/icons/logo-transparente.svg?v=4"
                   alt="Lamna IA"
                   width={42}
                   height={42}
@@ -393,7 +393,7 @@ export function AiPage() {
                   <div key={msg.id} className="flex items-start gap-2.5">
                     <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-container-high">
                       <img
-                        src="/icons/logo-transparente.svg"
+                        src="/icons/logo-transparente.svg?v=4"
                         alt="Lamna"
                         width={20}
                         height={20}

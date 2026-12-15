@@ -123,7 +123,7 @@ export function InstallPwaBanner({ className = '', previewFallback = false }: In
       className={`flex items-center gap-3 rounded-full bg-primary-container px-4 py-3 text-on-primary-container ${className}`.trim()}
     >
       <img
-        src="/icons/logo-movil.svg"
+        src="/icons/logo-movil.svg?v=4"
         alt="Lamna"
         width={36}
         height={36}

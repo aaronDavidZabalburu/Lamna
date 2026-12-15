@@ -9,12 +9,12 @@ const CACHE_NAME = 'lamna-static-v4';
 
 const PRECACHE_URLS = [
   '/manifest.json',
-  '/favicon.svg',
-  '/icons/logo-movil.svg',
-  '/icons/logo-transparente.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png',
+  '/favicon.svg?v=4',
+  '/icons/logo-movil.svg?v=4',
+  '/icons/logo-transparente.svg?v=4',
+  '/icons/icon-192.png?v=4',
+  '/icons/icon-512.png?v=4',
+  '/icons/apple-touch-icon.png?v=4',
 ];
 
 const EXCLUDED_PREFIXES = ['/api/', '/oauth2/', '/login'];
@@ -32,7 +32,7 @@ function isExcludedPath(pathname) {
 function isStaticAsset(pathname) {
   return (
     STATIC_CACHE_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
-    pathname === '/favicon.svg' ||
+    pathname === '/favicon.svg?v=4' ||
     pathname === '/manifest.json'
   );
 }
