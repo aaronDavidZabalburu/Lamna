@@ -13,7 +13,7 @@
 
     <groupId>com.lamna</groupId>
     <artifactId>lamna</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>3.0.0</version>
     <name>lamna</name>
     <description>Lamna - Asesor Financiero Personal y de Pareja con IA</description>
 
