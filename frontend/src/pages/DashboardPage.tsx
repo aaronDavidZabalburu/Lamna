@@ -1,13 +1,11 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import NumberFlow from '@number-flow/react';
 import { motion } from 'motion/react';
-import { banksApi, dashboardApi, type AccountResponse, type BankInfo, type DashboardResponse, type TransactionResponse } from '@/api';
+import { analyticsApi, banksApi, categoriesApi, dashboardApi, recurringApi, type AccountResponse, type BankInfo, type DashboardResponse, type TransactionResponse } from '@/api';
 import { BankLogo } from '@/components/bank/BankLogo';
 import { BackExitDialog } from '@/components/layout/BackExitDialog';
 import { useQuickAction } from '@/components/layout/AppShell';
-import type { QuickActionMode } from '@/components/layout/QuickActionSheet';
 import { InstallPwaBanner } from '@/components/pwa/InstallPwaBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -29,6 +27,119 @@ import {
   getCategoryIcon,
   getTimeGreeting,
 } from '@/utils/formatters';
+
+/**
+ * Top de categorías del mes como chips con importe, estilo referencia
+ * limpia: de un vistazo, sin entrar en Análisis.
+ */
+function TopCategorias({ hideBalances }: { hideBalances: boolean }) {
+  const analyticsQuery = useQuery({
+    queryKey: ['analytics', 'dashboard-top'],
+    queryFn: ({ signal }) =>
+      analyticsApi.get(
+        { period: 'month', date: new Date().toISOString().slice(0, 10) },
+        signal,
+      ),
+  });
+  const categoriesQuery = useQuery({
+    queryKey: ['categories'],
+    queryFn: ({ signal }) => categoriesApi.list(signal),
+  });
+
+  const top = [...(analyticsQuery.data?.expensesByCategory ?? [])]
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 4);
+  if (top.length === 0) return null;
+
+  const categoryByKey = new Map(
+    (categoriesQuery.data?.categories ?? []).map((c) => [c.key, c]),
+  );
+
+  return (
+    <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      {top.map((item) => {
+        const category = categoryByKey.get(item.category);
+        return (
+          <div
+            key={item.category}
+            className="flex shrink-0 items-center gap-2.5 rounded-full bg-surface-container py-2 pr-4 pl-2 shadow-card"
+          >
+            <span
+              className="flex h-8 w-8 items-center justify-center rounded-full"
+              style={{
+                backgroundColor: `${category?.colorHex ?? '#6D28D9'}26`,
+                color: category?.colorHex ?? '#6D28D9',
+              }}
+            >
+              <Icon name={category?.icon ?? getCategoryIcon(item.category)} filled size={16} />
+            </span>
+            <span className="flex flex-col leading-tight">
+              <span className="text-[11px] font-medium text-text-muted">
+                {category?.name ?? item.category}
+              </span>
+              <span className="text-sm font-bold tabular-nums">
+                {formatCurrency(item.total, hideBalances)}
+              </span>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Próximos pagos recurrentes en lista tranquila, sin tono de alerta. */
+function ProximosPagos({ hideBalances }: { hideBalances: boolean }) {
+  const recurringQuery = useQuery({
+    queryKey: ['recurring'],
+    queryFn: ({ signal }) => recurringApi.list(signal),
+  });
+
+  const proximos = (recurringQuery.data ?? [])
+    .filter((item) => item.active && item.nextExecution)
+    .sort((a, b) => (a.nextExecution ?? '').localeCompare(b.nextExecution ?? ''))
+    .slice(0, 3);
+  if (proximos.length === 0) return null;
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-center justify-between px-1">
+        <h2 className="text-base font-bold tracking-tight">Próximos pagos</h2>
+        <Link
+          to="/transactions"
+          className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
+        >
+          <span>Ver todos</span>
+          <Icon name="chevron_right" size={16} />
+        </Link>
+      </div>
+      <Card animada retardo={0.24} padding="sm" className="sm:p-4">
+        <div className="flex flex-col gap-0.5">
+          {proximos.map((item) => (
+            <div key={item.id} className="flex items-center gap-3 rounded-2xl px-2 py-2.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
+                <Icon name={getCategoryIcon(item.category)} filled size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold">{item.concept}</p>
+                <p className="text-xs text-text-muted">
+                  {new Date(item.nextExecution!).toLocaleDateString('es-ES', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                  })}
+                </p>
+              </div>
+              <span className="shrink-0 text-sm font-bold tabular-nums">
+                {formatCurrency(item.amount, hideBalances)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </section>
+  );
+}
 
 function DashboardSkeleton() {
   return (
@@ -244,44 +355,6 @@ function ComoVoyCard({
   );
 }
 
-/**
- * Acciones rápidas circulares: gasto, ingreso, transferencia y ticket.
- */
-function AccionesRapidas() {
-  const { openQuickAction } = useQuickAction();
-  const acciones: Array<{ mode: QuickActionMode; label: string; icon: string }> = [
-    { mode: 'GASTO', label: 'Gasto', icon: 'arrow_upward' },
-    { mode: 'INGRESO', label: 'Ingreso', icon: 'arrow_downward' },
-    { mode: 'TRANSFER', label: 'Transferir', icon: 'swap_horiz' },
-    { mode: 'TICKET', label: 'Ticket', icon: 'document_scanner' },
-  ];
-
-  return (
-    <motion.section
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-      className="grid grid-cols-4 gap-3"
-      aria-label="Acciones rápidas"
-    >
-      {acciones.map((accion) => (
-        <motion.button
-          key={accion.mode}
-          type="button"
-          whileTap={{ scale: 0.93 }}
-          onClick={() => openQuickAction(accion.mode)}
-          className="flex cursor-pointer flex-col items-center gap-2 rounded-[20px] bg-surface-container px-2 py-3.5 shadow-card ring-1 ring-white/40 transition-colors hover:bg-surface-container-high dark:ring-white/5"
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-container text-on-accent-container">
-            <Icon name={accion.icon} size={21} />
-          </span>
-          <span className="text-xs font-semibold text-text-primary">{accion.label}</span>
-        </motion.button>
-      ))}
-    </motion.section>
-  );
-}
-
 export function DashboardPage() {
   const { user } = useAuth();
   const { resolvedTheme, setMode } = useTheme();
@@ -318,18 +391,6 @@ export function DashboardPage() {
         ? 'trending_up'
         : 'trending_down';
   const balancePartes = data ? formatCurrencyParts(data.totalBalance) : null;
-  const categoriasRecientes = useMemo(() => {
-    const vistas = new Set<string>();
-    const iconos: string[] = [];
-    for (const tx of data?.recentTransactions ?? []) {
-      if (!vistas.has(tx.category)) {
-        vistas.add(tx.category);
-        iconos.push(getCategoryIcon(tx.category));
-      }
-      if (iconos.length >= 4) break;
-    }
-    return iconos;
-  }, [data]);
 
   return (
     <>
@@ -423,7 +484,15 @@ export function DashboardPage() {
                 {data.accounts.length === 1
                   ? '1 cuenta activa'
                   : `${data.accounts.length} cuentas activas`}
-                {' · Neto del mes: '}
+                {' · Ingresos '}
+                <strong className="font-semibold text-white">
+                  {formatCurrency(data.monthlyIncome, hideBalances)}
+                </strong>
+                {' · Pagado '}
+                <strong className="font-semibold text-white">
+                  {formatCurrency(data.monthlyExpenses, hideBalances)}
+                </strong>
+                {' · Neto '}
                 <strong className="font-semibold text-white">
                   {formatCurrency(data.monthlyNet, hideBalances)}
                 </strong>
@@ -453,36 +522,6 @@ export function DashboardPage() {
               </motion.button>
             </div>
 
-            {data && (
-              <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className="relative mt-7 flex items-center justify-between gap-3 rounded-[22px] bg-white/10 px-5 py-4 backdrop-blur-md ring-1 ring-white/15"
-              >
-                <div>
-                  <p className="text-xs font-medium text-white/70">Gastos del mes</p>
-                  <p className="mt-0.5 text-xl font-extrabold tabular-nums text-white">
-                    {formatCurrency(data.monthlyExpenses, hideBalances)}
-                  </p>
-                </div>
-                {categoriasRecientes.length > 0 && (
-                  <div className="flex -space-x-2.5" aria-hidden="true">
-                    {categoriasRecientes.map((icono, index) => (
-                      <motion.span
-                        key={`${icono}-${index}`}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.4, delay: 0.35 + index * 0.08 }}
-                        className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-container text-primary ring-2 ring-white/25"
-                      >
-                        <Icon name={icono} filled size={19} />
-                      </motion.span>
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            )}
           </div>
         </section>
 
@@ -515,69 +554,9 @@ export function DashboardPage() {
 
             {data && (
               <>
-                <AccionesRapidas />
-
                 <AlertsCard />
-                <ComoVoyCard data={data} hideBalances={hideBalances} />
 
-                <GoalsCard />
-
-                {/* Resumen rápido del mes */}
-                <section className="grid grid-cols-2 gap-3.5 sm:gap-4">
-                  <Card radius="sm" padding="sm" animada retardo={0.14} className="flex flex-col gap-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
-                        <Icon name="arrow_downward" size={18} />
-                      </span>
-                      {data.incomeVariationPercent !== null && (
-                        <Chip variant="primary">
-                          {formatVariationPercent(data.incomeVariationPercent)}
-                        </Chip>
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-text-muted">Ingresos del mes</p>
-                      <p className="mt-0.5 truncate text-lg font-bold tabular-nums text-text-primary sm:text-xl">
-                        {hideBalances ? (
-                          '•••• €'
-                        ) : (
-                          <NumberFlow
-                            value={data.monthlyIncome}
-                            locales="es-ES"
-                            format={{ style: 'currency', currency: 'EUR' }}
-                          />
-                        )}
-                      </p>
-                    </div>
-                  </Card>
-
-                  <Card radius="sm" padding="sm" animada retardo={0.2} className="flex flex-col gap-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-danger-container text-on-danger-container">
-                        <Icon name="arrow_upward" size={18} />
-                      </span>
-                      {data.expensesVariationPercent !== null && (
-                        <Chip variant="danger">
-                          {formatVariationPercent(data.expensesVariationPercent)}
-                        </Chip>
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-text-muted">Gastos del mes</p>
-                      <p className="mt-0.5 truncate text-lg font-bold tabular-nums text-text-primary sm:text-xl">
-                        {hideBalances ? (
-                          '•••• €'
-                        ) : (
-                          <NumberFlow
-                            value={data.monthlyExpenses}
-                            locales="es-ES"
-                            format={{ style: 'currency', currency: 'EUR' }}
-                          />
-                        )}
-                      </p>
-                    </div>
-                  </Card>
-                </section>
+                <TopCategorias hideBalances={hideBalances} />
 
                 {/* Carrusel horizontal de cuentas */}
                 <section className="flex flex-col gap-3">
@@ -688,6 +667,12 @@ export function DashboardPage() {
                     )}
                   </Card>
                 </section>
+
+                <ProximosPagos hideBalances={hideBalances} />
+
+                <ComoVoyCard data={data} hideBalances={hideBalances} />
+
+                <GoalsCard />
               </>
             )}
           </div>
