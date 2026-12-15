@@ -7,7 +7,7 @@ export function SplashScreen() {
     >
       <div className="flex flex-col items-center gap-3">
         <img
-          src="/icons/logo-transparente.svg"
+          src="/icons/logo-transparente.svg?v=4"
           alt="Lamna AI"
           width={64}
           height={64}
