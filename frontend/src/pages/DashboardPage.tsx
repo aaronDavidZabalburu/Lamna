@@ -3,11 +3,15 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import NumberFlow from '@number-flow/react';
 import { motion } from 'motion/react';
-import { banksApi, dashboardApi, type BankInfo, type TransactionResponse } from '@/api';
+import { banksApi, dashboardApi, type BankInfo, type DashboardResponse, type TransactionResponse } from '@/api';
 import { BankLogo } from '@/components/bank/BankLogo';
 import { BackExitDialog } from '@/components/layout/BackExitDialog';
 import { InstallPwaBanner } from '@/components/pwa/InstallPwaBanner';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/hooks/useAuth';
@@ -25,6 +29,7 @@ function DashboardSkeleton() {
   return (
     <div className="flex flex-col gap-5 animate-pulse" aria-busy="true" aria-label="Cargando panel financiero">
       <div className="h-44 w-full rounded-[24px] bg-surface-container-high" />
+      <div className="h-32 w-full rounded-[24px] bg-surface-container-high" />
       <div className="grid grid-cols-2 gap-3.5">
         <div className="h-28 rounded-[20px] bg-surface-container-high" />
         <div className="h-28 rounded-[20px] bg-surface-container-high" />
@@ -73,7 +78,7 @@ function TransactionRow({
   return (
     <Link
       to="/transactions"
-      className="flex items-center justify-between gap-3 rounded-[18px] px-2 py-2.5 transition-colors hover:bg-surface-container-high"
+      className="flex items-center justify-between gap-3 rounded-[18px] px-2 py-2.5 transition-colors hover:bg-surface-container-high active:bg-surface-container-high"
     >
       <div className="flex min-w-0 items-center gap-3">
         {tx.accountBankCode ? (
@@ -97,6 +102,90 @@ function TransactionRow({
 
       <span className={`shrink-0 text-sm font-bold tabular-nums ${amountColor}`}>{amountText}</span>
     </Link>
+  );
+}
+
+/**
+ * Tarjeta «¿Cómo voy este mes?»: ritmo de gasto frente al mes transcurrido.
+ * Con ingresos suficientes compara % de ingresos gastado vs % de mes;
+ * sin ellos, enseña el gasto medio diario y la proyección de cierre.
+ */
+function ComoVoyCard({
+  data,
+  hideBalances,
+}: {
+  data: DashboardResponse;
+  hideBalances: boolean;
+}) {
+  const hoy = new Date();
+  const dia = hoy.getDate();
+  const diasMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
+  const pctMes = (dia / diasMes) * 100;
+  const gastoDiario = dia > 0 ? data.monthlyExpenses / dia : 0;
+  const proyeccion = gastoDiario * diasMes;
+  const conIngresos = data.monthlyIncome >= 50;
+  const pctIngresos = conIngresos ? (data.monthlyExpenses / data.monthlyIncome) * 100 : null;
+
+  const tonoBarra =
+    pctIngresos === null
+      ? 'primary'
+      : pctIngresos > 100
+        ? 'danger'
+        : pctIngresos > pctMes + 15
+          ? 'ambar'
+          : 'primary';
+
+  const frase = hideBalances
+    ? 'Activa la visibilidad de saldos para ver tu ritmo del mes.'
+    : conIngresos
+      ? `Has gastado el ${Math.round(pctIngresos ?? 0)}% de tus ingresos con el ${Math.round(pctMes)}% del mes transcurrido.`
+      : `Gasto medio de ${formatCurrency(gastoDiario, false)} al día en lo que va de mes.`;
+
+  return (
+    <Card variant="elevated" animada retardo={0.08} className="card-glow flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-base font-bold tracking-tight">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
+            <Icon name="speed" size={18} />
+          </span>
+          ¿Cómo voy este mes?
+        </h2>
+        <Chip variant="neutral">
+          Día {dia} de {diasMes}
+        </Chip>
+      </div>
+
+      <p className="text-sm leading-relaxed text-text-muted">{frase}</p>
+
+      <div className="flex flex-col gap-1.5">
+        <ProgressBar
+          valor={hideBalances ? 0 : (pctIngresos ?? pctMes)}
+          tono={tonoBarra}
+          etiqueta="Ritmo de gasto del mes"
+        />
+        <div className="flex items-center justify-between text-[11px] font-medium text-text-muted">
+          <span>{conIngresos ? 'Ingresos gastados' : 'Mes transcurrido'}</span>
+          <span className="tabular-nums">
+            {hideBalances ? '••%' : `${Math.round(pctIngresos ?? pctMes)}%`}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-[16px] bg-surface-container-high px-3.5 py-3">
+          <p className="text-[11px] font-medium text-text-muted">Gasto medio al día</p>
+          <p className="mt-0.5 text-base font-bold tabular-nums">
+            {formatCurrency(gastoDiario, hideBalances)}
+          </p>
+        </div>
+        <div className="rounded-[16px] bg-surface-container-high px-3.5 py-3">
+          <p className="text-[11px] font-medium text-text-muted">Proyección de cierre</p>
+          <p className="mt-0.5 text-base font-bold tabular-nums">
+            {formatCurrency(proyeccion, hideBalances)}
+          </p>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -148,19 +237,20 @@ export function DashboardPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
+            <Button
+              variant="surface"
+              size="icon"
               onClick={() => setMode(resolvedTheme === 'dark' ? 'light' : 'dark')}
               aria-label={resolvedTheme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-surface-container text-text-muted transition-colors hover:bg-surface-container-high hover:text-text-primary"
+              className="text-text-muted hover:text-text-primary"
             >
               <Icon name={resolvedTheme === 'dark' ? 'light_mode' : 'dark_mode'} size={20} />
-            </button>
+            </Button>
 
             <Link
               to="/profile"
               aria-label="Ir a mi perfil"
-              className="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-primary-container text-sm font-bold text-on-primary-container transition-transform active:scale-95"
+              className="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-primary-container text-sm font-bold text-on-primary-container shadow-card transition-transform active:scale-95"
             >
               {user?.avatarUrl ? (
                 <img
@@ -183,7 +273,7 @@ export function DashboardPage() {
         {dashboardQuery.isPending && <DashboardSkeleton />}
 
         {dashboardQuery.isError && (
-          <div className="flex flex-col items-start gap-3 rounded-[24px] bg-surface-container p-6">
+          <Card animada className="flex flex-col items-start gap-3">
             <div className="flex items-center gap-2.5 text-danger">
               <Icon name="error" filled size={22} />
               <h2 className="text-base font-bold">No pudimos cargar tu resumen</h2>
@@ -191,48 +281,49 @@ export function DashboardPage() {
             <p className="text-sm text-text-muted">
               Comprueba tu conexión e inténtalo de nuevo. Tus datos permanecen seguros.
             </p>
-            <button
-              type="button"
-              onClick={() => dashboardQuery.refetch()}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary"
-            >
+            <Button onClick={() => dashboardQuery.refetch()}>
               <Icon name="refresh" size={18} />
               <span>Reintentar</span>
-            </button>
-          </div>
+            </Button>
+          </Card>
         )}
 
         {data && (
           <>
             {/* 3. Tarjeta Hero de Balance Total */}
-            <motion.section
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28 }}
-              className="hero-balance-card flex flex-col gap-4 rounded-[24px] p-6"
-            >
-              <div className="flex items-center justify-between gap-2">
+            <Card variant="hero" radius="lg" padding="lg" animada className="flex flex-col gap-4">
+              {/* Halo decorativo */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-10 -top-14 h-44 w-44 rounded-full bg-white/10 blur-2xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-16 -left-8 h-40 w-40 rounded-full bg-black/15 blur-2xl"
+              />
+
+              <div className="relative flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium opacity-85">Balance total</span>
                   <button
                     type="button"
                     onClick={toggleHideBalances}
                     aria-label={hideBalances ? 'Mostrar importes' : 'Ocultar importes'}
-                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-current/10 transition-colors hover:bg-current/15"
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/15 backdrop-blur-sm transition-colors hover:bg-white/25"
                   >
                     <Icon name={hideBalances ? 'visibility_off' : 'visibility'} size={18} />
                   </button>
                 </div>
 
                 {variation !== null && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-current/12 px-3 py-1 text-xs font-semibold tabular-nums">
+                  <Chip variant="glass" className="px-3 py-1 text-xs">
                     <Icon name={variationIcon} size={15} />
                     <span>{formatVariationPercent(variation)} vs. mes ant.</span>
-                  </span>
+                  </Chip>
                 )}
               </div>
 
-              <div className="text-4xl font-bold tracking-tight tabular-nums sm:text-[2.75rem]">
+              <div className="relative text-[2.6rem] font-extrabold leading-none tracking-tight tabular-nums sm:text-5xl">
                 {hideBalances ? (
                   <span>•••• €</span>
                 ) : (
@@ -244,7 +335,7 @@ export function DashboardPage() {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs opacity-85">
+              <div className="relative flex flex-wrap items-center gap-2 text-xs opacity-90">
                 <span>
                   {data.accounts.length === 1
                     ? '1 cuenta activa'
@@ -258,19 +349,22 @@ export function DashboardPage() {
                   </strong>
                 </span>
               </div>
-            </motion.section>
+            </Card>
 
-            {/* 4. Resumen rápido del mes (2 tarjetas tonales lado a lado) */}
+            {/* 4. ¿Cómo voy este mes? */}
+            <ComoVoyCard data={data} hideBalances={hideBalances} />
+
+            {/* 5. Resumen rápido del mes (2 tarjetas lado a lado) */}
             <section className="grid grid-cols-2 gap-3.5 sm:gap-4">
-              <div className="flex flex-col gap-2.5 rounded-[20px] bg-surface-container p-4 sm:p-5">
+              <Card radius="sm" padding="sm" animada retardo={0.14} className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
                     <Icon name="arrow_downward" size={18} />
                   </span>
                   {data.incomeVariationPercent !== null && (
-                    <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary">
+                    <Chip variant="primary">
                       {formatVariationPercent(data.incomeVariationPercent)}
-                    </span>
+                    </Chip>
                   )}
                 </div>
                 <div>
@@ -287,17 +381,17 @@ export function DashboardPage() {
                     )}
                   </p>
                 </div>
-              </div>
+              </Card>
 
-              <div className="flex flex-col gap-2.5 rounded-[20px] bg-surface-container p-4 sm:p-5">
+              <Card radius="sm" padding="sm" animada retardo={0.2} className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-danger-container text-on-danger-container">
                     <Icon name="arrow_upward" size={18} />
                   </span>
                   {data.expensesVariationPercent !== null && (
-                    <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-danger">
+                    <Chip variant="danger">
                       {formatVariationPercent(data.expensesVariationPercent)}
-                    </span>
+                    </Chip>
                   )}
                 </div>
                 <div>
@@ -314,10 +408,10 @@ export function DashboardPage() {
                     )}
                   </p>
                 </div>
-              </div>
+              </Card>
             </section>
 
-            {/* 5. Carrusel horizontal de Cuentas Bancarias */}
+            {/* 6. Carrusel horizontal de Cuentas Bancarias */}
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-base font-bold tracking-tight">Tus cuentas</h2>
@@ -330,48 +424,56 @@ export function DashboardPage() {
                 </Link>
               </div>
 
-              <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-                {data.accounts.map((account) => {
+              <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+                {data.accounts.map((account, index) => {
                   const bankInfo = account.bank ?? (account.bankCode ? bankMap.get(account.bankCode) : undefined);
                   const isShared = account.participants.length > 1 || account.type === 'CONJUNTA';
 
                   return (
-                    <Link
+                    <motion.div
                       key={account.id}
-                      to="/accounts"
-                      className="flex w-46 shrink-0 snap-start flex-col justify-between gap-4 rounded-[20px] bg-surface-container p-4 transition-colors hover:bg-surface-container-high sm:w-52"
+                      className="shrink-0 snap-start"
+                      initial={{ opacity: 0, x: 18 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.4, delay: 0.24 + index * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                      whileTap={{ scale: 0.97 }}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <BankLogo
-                          bankCode={account.bankCode}
-                          brandColor={bankInfo?.brandColor}
-                          bankName={bankInfo?.name ?? account.name}
-                          size="sm"
-                        />
-                        {isShared && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-primary-container px-2 py-0.5 text-[10px] font-semibold text-on-primary-container">
-                            <Icon name="group" size={13} />
-                            <span>Conjunta</span>
-                          </span>
-                        )}
-                      </div>
+                      <Link
+                        to="/accounts"
+                        className="flex w-46 flex-col justify-between gap-4 rounded-[20px] bg-surface-container p-4 shadow-card ring-1 ring-white/40 transition-colors hover:bg-surface-container-high dark:ring-white/5 sm:w-52"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <BankLogo
+                            bankCode={account.bankCode}
+                            brandColor={bankInfo?.brandColor}
+                            bankName={bankInfo?.name ?? account.name}
+                            size="sm"
+                          />
+                          {isShared && (
+                            <Chip variant="primary" className="px-2 text-[10px]">
+                              <Icon name="group" size={13} />
+                              <span>Conjunta</span>
+                            </Chip>
+                          )}
+                        </div>
 
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-text-muted">
-                          {account.name}
-                        </p>
-                        <p className="mt-0.5 truncate text-lg font-bold tabular-nums text-text-primary">
-                          {formatCurrency(account.balance, hideBalances)}
-                        </p>
-                      </div>
-                    </Link>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-medium text-text-muted">
+                            {account.name}
+                          </p>
+                          <p className="mt-0.5 truncate text-lg font-bold tabular-nums text-text-primary">
+                            {formatCurrency(account.balance, hideBalances)}
+                          </p>
+                        </div>
+                      </Link>
+                    </motion.div>
                   );
                 })}
 
                 {/* Tarjeta final + Añadir cuenta */}
                 <Link
                   to="/accounts?action=new"
-                  className="flex w-40 shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[20px] bg-surface-container-high p-4 text-center text-text-primary transition-colors hover:bg-surface-container-highest"
+                  className="flex w-40 shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[20px] border border-dashed border-surface-container-highest bg-surface-container-high/50 p-4 text-center text-text-primary transition-colors hover:bg-surface-container-high"
                 >
                   <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
                     <Icon name="add" size={22} />
@@ -381,7 +483,7 @@ export function DashboardPage() {
               </div>
             </section>
 
-            {/* 6. Últimos movimientos (máx. 5) */}
+            {/* 7. Últimos movimientos (máx. 5) */}
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-base font-bold tracking-tight">Últimos movimientos</h2>
@@ -394,7 +496,7 @@ export function DashboardPage() {
                 </Link>
               </div>
 
-              <div className="rounded-[24px] bg-surface-container p-3 sm:p-4">
+              <Card animada retardo={0.3} padding="sm" className="sm:p-4">
                 {data.recentTransactions.length === 0 ? (
                   <div className="flex flex-col items-center gap-2.5 py-8 text-center">
                     <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-container-high text-text-muted">
@@ -417,7 +519,7 @@ export function DashboardPage() {
                     ))}
                   </div>
                 )}
-              </div>
+              </Card>
             </section>
           </>
         )}
