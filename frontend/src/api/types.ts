@@ -278,3 +278,10 @@ export interface CreateRecurringRequest {
   dayOfExecution: number;
   monthOfExecution?: number | null;
 }
+
+export interface BudgetResponse {
+  category: string;
+  monthlyLimit: number;
+  spentThisMonth: number;
+  percentUsed: number;
+}

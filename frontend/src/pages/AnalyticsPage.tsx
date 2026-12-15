@@ -24,6 +24,7 @@ import {
 import { BankLogo } from '@/components/bank/BankLogo';
 import { Icon } from '@/components/ui/Icon';
 import { CabeceraPagina, HojaPagina, Pagina } from '@/components/layout/Pagina';
+import { BudgetsCard } from '@/components/budgets/BudgetsCard';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { formatCurrency, getCategoryIcon } from '@/utils/formatters';
 
@@ -231,6 +232,7 @@ export function AnalyticsPage() {
         }
       />
       <HojaPagina>
+      <BudgetsCard />
       {/* Navegador de fecha + filtro de cuentas */}
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between rounded-full bg-surface-container px-2 py-1.5">
