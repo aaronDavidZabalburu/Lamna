@@ -146,7 +146,7 @@ export function AppShell() {
 
   return (
     <QuickActionContext.Provider value={contextValue}>
-      <div className="min-h-dvh w-full overflow-x-hidden bg-surface text-text-primary">
+      <div className="min-h-dvh w-full overflow-x-hidden text-text-primary">
         {/* Sidebar / Navigation Rail fijo en escritorio (>= 768px) */}
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col justify-between bg-surface-container px-4 py-6 md:flex">
           <div className="flex flex-col gap-6">
@@ -198,18 +198,19 @@ export function AppShell() {
         </aside>
 
         {/* Contenido principal */}
-        <main className="min-h-dvh w-full pt-safe pb-28 md:pl-64 md:pb-10">
+        <main className="min-h-dvh w-full pt-safe pb-32 md:pl-64 md:pb-10">
           <div className="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 md:py-8">
             <Outlet />
           </div>
         </main>
 
-        {/* Bottom Navigation Bar fija en móvil (< 768px) con 5 ranuras y FAB central */}
+        {/* Bottom Navigation flotante de cristal en móvil (< 768px) con FAB central lima */}
         <nav
           aria-label="Navegación inferior"
-          className="fixed inset-x-0 bottom-0 z-40 bg-surface-container pb-safe md:hidden"
+          className="fixed inset-x-3 bottom-3 z-40 md:hidden"
+          style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
         >
-          <div className="mx-auto grid h-17 max-w-md grid-cols-5 items-center px-2">
+          <div className="mx-auto grid h-17 max-w-md grid-cols-5 items-center rounded-[28px] bg-surface-container/85 px-2 shadow-card-elevated ring-1 ring-white/40 backdrop-blur-xl dark:ring-white/10">
             {MOBILE_LEFT_TABS.map((item) => (
               <MobileTabItem key={item.to} item={item} />
             ))}
@@ -220,7 +221,7 @@ export function AppShell() {
                 whileTap={{ scale: 0.9 }}
                 onClick={() => openQuickAction('GASTO')}
                 aria-label="Nueva operación rápida"
-                className="-mt-6 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary ring-4 ring-surface"
+                className="-mt-7 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent/80 text-on-accent shadow-[0_10px_24px_-8px_var(--accent)] ring-4 ring-surface"
               >
                 <Icon name="add" size={28} weight={600} />
               </motion.button>

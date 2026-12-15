@@ -1,41 +1,49 @@
 /* ==========================================================================
-   Lamna AI v2 — Material Design 3 (Google Pixel) Solid Tonal Design Tokens
+   Lamna AI v3 — Identidad visual: verde profundo + lima (oscuro protagonista)
+   Claro equivalente tipo Finora: fondo menta suave, tarjetas blancas y
+   verde bosque como color principal.
    ========================================================================== */
 
 :root {
   color-scheme: light;
 
   /* Superficies y elevación tonal */
-  --surface: #F5F7F6;
+  --surface: #EEF5F0;
   --surface-container: #FFFFFF;
-  --surface-container-high: #EAEFED;
-  --surface-container-highest: #DDE6E2;
+  --surface-container-high: #E3EFE6;
+  --surface-container-highest: #D3E6D8;
 
-  /* Marca (Emerald M3) */
-  --primary: #0F6D4F;
+  /* Marca: verde bosque */
+  --primary: #0B5D3B;
   --on-primary: #FFFFFF;
-  --primary-container: #D2F3E3;
-  --on-primary-container: #063827;
+  --primary-container: #D9F2DF;
+  --on-primary-container: #06351F;
+
+  /* Acento lima (datos, destacados, acciones) */
+  --accent: #4D7C0F;
+  --on-accent: #FFFFFF;
+  --accent-container: #ECFCCB;
+  --on-accent-container: #365314;
 
   /* Estados semánticos */
-  --danger: #BA1A1A;
+  --danger: #C81E3A;
   --on-danger: #FFFFFF;
-  --danger-container: #FFDAD6;
-  --on-danger-container: #410002;
+  --danger-container: #FFE0E6;
+  --on-danger-container: #5C0A18;
 
   /* Tipografía */
-  --text-primary: #111815;
-  --text-muted: #5A6660;
+  --text-primary: #0C1F14;
+  --text-muted: #5C7263;
 
-  /* Geometría Material 3 */
+  /* Geometría */
   --radius-card: 24px;
   --radius-card-sm: 20px;
   --radius-pill: 9999px;
 
-  /* Sombras (kit visual v3) */
-  --shadow-card: 0 1px 2px rgb(6 56 39 / 0.05), 0 8px 24px -12px rgb(6 56 39 / 0.18);
-  --shadow-card-elevated: 0 2px 4px rgb(6 56 39 / 0.06), 0 16px 36px -14px rgb(6 56 39 / 0.28);
-  --shadow-hero: 0 12px 32px -12px rgb(15 109 79 / 0.55);
+  /* Sombras */
+  --shadow-card: 0 1px 2px rgb(6 53 31 / 0.05), 0 10px 28px -14px rgb(6 53 31 / 0.22);
+  --shadow-card-elevated: 0 2px 4px rgb(6 53 31 / 0.06), 0 18px 40px -16px rgb(6 53 31 / 0.30);
+  --shadow-hero: 0 16px 36px -14px rgb(11 93 59 / 0.55);
 
   /* Tipografía base */
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -44,31 +52,36 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  /* Superficies y elevación tonal */
-  --surface: #0E1311;
-  --surface-container: #161E1B;
-  --surface-container-high: #1F2A26;
-  --surface-container-highest: #283631;
+  /* Superficies: verde casi negro, tarjetas verde profundo */
+  --surface: #06110C;
+  --surface-container: #0D1F16;
+  --surface-container-high: #152B1F;
+  --surface-container-highest: #1E3A2B;
 
-  /* Marca (Emerald M3 Dark) */
-  --primary: #74E0B0;
-  --on-primary: #003825;
-  --primary-container: #153D2E;
-  --on-primary-container: #C5F5DF;
+  /* Marca en oscuro: el lima manda */
+  --primary: #B4F034;
+  --on-primary: #16260A;
+  --primary-container: #22402C;
+  --on-primary-container: #D9F99D;
+
+  /* Acento lima */
+  --accent: #B4F034;
+  --on-accent: #16260A;
+  --accent-container: #2A4416;
+  --on-accent-container: #D9F99D;
 
   /* Estados semánticos */
-  --danger: #FFB4AB;
-  --on-danger: #690005;
-  --danger-container: #690005;
-  --on-danger-container: #FFDAD6;
+  --danger: #FF8FA3;
+  --on-danger: #4A0A16;
+  --danger-container: #4A1420;
+  --on-danger-container: #FFD6DE;
 
   /* Tipografía */
-  --text-primary: #ECF3EF;
-  --text-muted: #93A39B;
+  --text-primary: #F2F7F0;
+  --text-muted: #8FA89A;
 
-  /* Sombras (kit visual v3): en oscuro manda la elevación tonal,
-     la sombra solo aporta profundidad */
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -14px rgb(0 0 0 / 0.55);
-  --shadow-card-elevated: 0 2px 6px rgb(0 0 0 / 0.4), 0 20px 40px -16px rgb(0 0 0 / 0.65);
-  --shadow-hero: 0 14px 36px -14px rgb(0 0 0 / 0.7);
+  /* Sombras: profundidad + resplandor lima en el hero */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 30px -14px rgb(0 0 0 / 0.6);
+  --shadow-card-elevated: 0 2px 6px rgb(0 0 0 / 0.45), 0 22px 44px -16px rgb(0 0 0 / 0.7);
+  --shadow-hero: 0 18px 40px -16px rgb(180 240 52 / 0.28), 0 14px 36px -14px rgb(0 0 0 / 0.7);
 }

@@ -20,6 +20,11 @@
   --color-danger-container: var(--danger-container);
   --color-on-danger-container: var(--on-danger-container);
 
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-container: var(--accent-container);
+  --color-on-accent-container: var(--on-accent-container);
+
   --color-text-primary: var(--text-primary);
   --color-text-muted: var(--text-muted);
 
@@ -57,6 +62,24 @@ body {
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Resplandor ambiental de la identidad v3: halo verde/lima fijo tras la app */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 55% at 50% -10%, rgb(11 93 59 / 0.14) 0%, transparent 60%),
+    radial-gradient(70% 45% at 100% 110%, rgb(132 204 22 / 0.10) 0%, transparent 60%);
+}
+
+[data-theme='dark'] body::before {
+  background:
+    radial-gradient(90% 55% at 50% -10%, rgb(34 197 94 / 0.16) 0%, transparent 60%),
+    radial-gradient(70% 45% at 100% 110%, rgb(180 240 52 / 0.08) 0%, transparent 60%);
 }
 
 /* Mínimo 16px en todos los campos de formulario para erradicar el auto-zoom de Safari iOS */
@@ -156,18 +179,18 @@ a,
 
 .hero-card {
   background:
-    radial-gradient(120% 160% at 100% 0%, rgb(255 255 255 / 0.22) 0%, transparent 55%),
-    radial-gradient(90% 140% at 0% 110%, rgb(0 0 0 / 0.18) 0%, transparent 55%),
-    linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 72%, #063827) 100%);
-  color: var(--on-primary);
+    radial-gradient(120% 160% at 100% 0%, rgb(180 240 52 / 0.28) 0%, transparent 55%),
+    radial-gradient(90% 140% at 0% 110%, rgb(0 0 0 / 0.28) 0%, transparent 55%),
+    linear-gradient(135deg, #0E6B43 0%, #06351F 100%);
+  color: #FFFFFF;
 }
 
 [data-theme='dark'] .hero-card {
   background:
-    radial-gradient(120% 160% at 100% 0%, rgb(116 224 176 / 0.20) 0%, transparent 55%),
-    radial-gradient(90% 140% at 0% 110%, rgb(0 0 0 / 0.35) 0%, transparent 55%),
-    linear-gradient(135deg, var(--primary-container) 0%, color-mix(in srgb, var(--primary-container) 65%, #04150e) 100%);
-  color: var(--on-primary-container);
+    radial-gradient(120% 160% at 100% 0%, rgb(180 240 52 / 0.30) 0%, transparent 55%),
+    radial-gradient(90% 140% at 0% 110%, rgb(0 0 0 / 0.45) 0%, transparent 55%),
+    linear-gradient(135deg, #14532D 0%, #071A10 100%);
+  color: #F2F7F0;
 }
 
 /* Halo decorativo para tarjetas destacadas */

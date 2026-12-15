@@ -54,8 +54,10 @@ echo "[$(date -Iseconds)] Iniciando backup de '$MYSQL_DATABASE' -> $OUT_FILE"
 
 # Usuario, base y contraseña se leen del entorno del propio contenedor db:
 # la contraseña no sale al host ni aparece en la lista de procesos.
+# --no-tablespaces: el usuario de la app no tiene privilegio PROCESS y sin
+# esta opción mysqldump escupe un «Access denied» al volcar tablespaces.
 docker compose -f "$COMPOSE_FILE" exec -T db sh -c \
-    'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump --single-transaction --routines --triggers --quick -u"$MYSQL_USER" "$MYSQL_DATABASE"' \
+    'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump --single-transaction --routines --triggers --quick --no-tablespaces -u"$MYSQL_USER" "$MYSQL_DATABASE"' \
     | gzip -9 > "$TMP_FILE"
 
 # Verificación antes de publicar el archivo con su nombre definitivo
