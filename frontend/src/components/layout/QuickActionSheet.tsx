@@ -16,6 +16,7 @@ import { Icon } from '@/components/ui/Icon';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { formatCurrency, parseDecimalAmount, todayIsoDate } from '@/utils/formatters';
 import { invalidateFinancialQueries } from '@/utils/queryInvalidation';
+import { enqueueOfflineTransaction } from '@/utils/offlineQueue';
 
 export type QuickActionMode = 'GASTO' | 'INGRESO' | 'TRANSFER' | 'TICKET';
 
@@ -238,18 +239,27 @@ export function QuickActionSheet({
     },
   });
 
+  const buildTxPayload = () => ({
+    accountId,
+    concept: concept.trim(),
+    amount: parseDecimalAmount(amountInput),
+    type: (mode === 'INGRESO' ? 'INGRESO' : 'GASTO') as 'INGRESO' | 'GASTO',
+    category,
+    date: date || todayIsoDate(),
+  });
+
+  const queueOffline = () => {
+    enqueueOfflineTransaction(buildTxPayload());
+    localStorage.setItem('lamna:lastAccountId', accountId);
+    toast('Sin conexión: guardado en el dispositivo, se enviará solo al volver la red', {
+      icon: '☁️',
+    });
+    resetForms();
+    onOpenChange(false);
+  };
+
   const createTxMutation = useMutation({
-    mutationFn: () => {
-      const amount = parseDecimalAmount(amountInput);
-      return transactionsApi.create({
-        accountId,
-        concept: concept.trim(),
-        amount,
-        type: mode === 'INGRESO' ? 'INGRESO' : 'GASTO',
-        category,
-        date: date || todayIsoDate(),
-      });
-    },
+    mutationFn: () => transactionsApi.create(buildTxPayload()),
     onSuccess: async () => {
       localStorage.setItem('lamna:lastAccountId', accountId);
       await invalidateFinancialQueries(queryClient);
@@ -258,7 +268,12 @@ export function QuickActionSheet({
       onOpenChange(false);
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'No se pudo guardar el movimiento');
+      // Fallo de red (no error del servidor): a la cola sin conexión
+      if (!(err instanceof ApiError)) {
+        queueOffline();
+        return;
+      }
+      toast.error(err.message);
     },
   });
 
@@ -316,6 +331,10 @@ export function QuickActionSheet({
     }
     if (!accountId) {
       toast.error('Selecciona una cuenta bancaria');
+      return;
+    }
+    if (!navigator.onLine) {
+      queueOffline();
       return;
     }
     createTxMutation.mutate();

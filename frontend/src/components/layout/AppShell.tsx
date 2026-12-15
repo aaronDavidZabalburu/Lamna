@@ -1,7 +1,11 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '@/components/ui/Icon';
+import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
+import { flushOfflineQueue, pendingOfflineCount } from '@/utils/offlineQueue';
+import { invalidateFinancialQueries } from '@/utils/queryInvalidation';
 import { useTheme } from '@/context/ThemeContext';
 import {
   QuickActionSheet,
@@ -112,6 +116,33 @@ function DesktopNavItem({ item }: { item: NavDestination }) {
 }
 
 export function AppShell() {
+  const queryClient = useQueryClient();
+  const [pendingOffline, setPendingOffline] = useState(pendingOfflineCount);
+
+  // Cola sin conexión: sincronizar al abrir y cuando vuelve la red
+  useEffect(() => {
+    const sync = async () => {
+      const synced = await flushOfflineQueue();
+      setPendingOffline(pendingOfflineCount());
+      if (synced > 0) {
+        await invalidateFinancialQueries(queryClient);
+        toast.success(
+          synced === 1
+            ? 'Movimiento sin conexión sincronizado'
+            : `${synced} movimientos sin conexión sincronizados`,
+        );
+      }
+    };
+    const onQueueChanged = () => setPendingOffline(pendingOfflineCount());
+    void sync();
+    window.addEventListener('online', sync);
+    window.addEventListener('lamna:offline-queue-changed', onQueueChanged);
+    return () => {
+      window.removeEventListener('online', sync);
+      window.removeEventListener('lamna:offline-queue-changed', onQueueChanged);
+    };
+  }, [queryClient]);
+
   const [quickActionOpen, setQuickActionOpen] = useState(false);
   const [quickActionMode, setQuickActionMode] = useState<QuickActionMode>('GASTO');
   const [quickActionPrefill, setQuickActionPrefill] = useState<QuickActionPrefill | null>(null);
@@ -232,9 +263,17 @@ export function AppShell() {
                 whileTap={{ scale: 0.9 }}
                 onClick={() => openQuickAction('GASTO')}
                 aria-label="Nueva operación rápida"
-                className="-mt-7 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent/80 text-on-accent shadow-[0_10px_24px_-8px_var(--accent)] ring-4 ring-surface"
+                className="relative -mt-7 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent/80 text-on-accent shadow-[0_10px_24px_-8px_var(--accent)] ring-4 ring-surface"
               >
                 <Icon name="add" size={28} weight={600} />
+                {pendingOffline > 0 && (
+                  <span
+                    title={`${pendingOffline} movimiento(s) esperando conexión`}
+                    className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-on-danger ring-2 ring-surface"
+                  >
+                    {pendingOffline}
+                  </span>
+                )}
               </motion.button>
             </div>
 
