@@ -7,6 +7,7 @@ import { accountsApi, analyticsApi, categoriesApi } from '@/api';
 import { CategoriesSheet } from '@/components/profile/CategoriesSheet';
 import { InstallPwaBanner } from '@/components/pwa/InstallPwaBanner';
 import { Icon } from '@/components/ui/Icon';
+import { CabeceraPagina, HojaPagina, Pagina } from '@/components/layout/Pagina';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { useTheme, type ThemeMode } from '@/context/ThemeContext';
 import { useAuth } from '@/hooks/useAuth';
@@ -125,16 +126,14 @@ export function ProfilePage() {
 
   return (
     <>
-      <section className="flex flex-col gap-5">
-        <header>
-          <h1 className="text-2xl font-bold tracking-tight">Perfil y ajustes</h1>
-          <p className="mt-0.5 text-xs text-text-muted sm:text-sm">
-            Salud financiera, categorías y preferencias personales
-          </p>
-        </header>
-
+      <Pagina>
+        <CabeceraPagina
+          titulo="Perfil"
+          subtitulo="Salud financiera, categorías y preferencias personales"
+        />
+        <HojaPagina>
         {/* Tarjeta de identidad Google */}
-        <div className="flex items-center gap-4 rounded-[24px] bg-surface-container p-5 sm:p-6">
+        <div className="flex items-center gap-4 rounded-[24px] bg-surface-container p-5 shadow-card ring-1 ring-white/40 dark:ring-white/5 sm:p-6">
           {user?.avatarUrl ? (
             <img
               src={user.avatarUrl}
@@ -160,7 +159,7 @@ export function ProfilePage() {
         </div>
 
         {/* Tarjeta de Salud Financiera del mes con anillo SVG minimalista */}
-        <div className="flex flex-col gap-4 rounded-[24px] bg-surface-container p-5 sm:p-6">
+        <div className="flex flex-col gap-4 rounded-[24px] bg-surface-container p-5 shadow-card ring-1 ring-white/40 dark:ring-white/5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold tracking-tight">Salud financiera del mes</h2>
@@ -231,7 +230,7 @@ export function ProfilePage() {
         <InstallPwaBanner />
 
         {/* Tarjeta tonal de Ajustes */}
-        <div className="flex flex-col gap-3 rounded-[24px] bg-surface-container p-5 sm:p-6">
+        <div className="flex flex-col gap-3 rounded-[24px] bg-surface-container p-5 shadow-card ring-1 ring-white/40 dark:ring-white/5 sm:p-6">
           <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-text-muted">
             Ajustes y gestión
           </h2>
@@ -357,7 +356,8 @@ export function ProfilePage() {
           <Icon name="logout" size={20} />
           <span>Cerrar sesión</span>
         </button>
-      </section>
+        </HojaPagina>
+      </Pagina>
 
       {/* Bottom Sheet de Categorías Personalizadas */}
       <CategoriesSheet open={categoriesOpen} onOpenChange={setCategoriesOpen} />
