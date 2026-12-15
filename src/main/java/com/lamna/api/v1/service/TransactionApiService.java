@@ -125,6 +125,28 @@ public class TransactionApiService {
         return mapper.toTransactionResponse(created, bankCodeMap(usuarioId));
     }
 
+    /** Igual que createTransaction pero sin control de saldo: extractos. */
+    @Transactional(rollbackFor = Exception.class)
+    public TransactionResponse createImportedTransaction(UUID usuarioId, CreateTransactionRequest request) {
+        if (!cuentaService.usuarioTieneAcceso(request.accountId(), usuarioId)) {
+            log.warn("Acceso denegado (IDOR): usuario {} intentó importar en cuenta ajena {}",
+                    usuarioId, request.accountId());
+            throw new CuentaNoEncontradaException(request.accountId());
+        }
+
+        CrearTransaccionDTO dto = CrearTransaccionDTO.builder()
+                .cuentaId(request.accountId())
+                .concepto(request.concept().trim())
+                .importe(request.amount())
+                .tipo(request.type())
+                .categoria(request.category())
+                .fecha(request.date())
+                .build();
+
+        TransaccionResponseDTO created = transaccionService.crearTransaccionImportada(dto);
+        return mapper.toTransactionResponse(created, bankCodeMap(usuarioId));
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public TransactionResponse updateTransaction(UUID usuarioId, UUID transactionId, UpdateTransactionRequest request) {
         CrearTransaccionDTO dto = CrearTransaccionDTO.builder()

@@ -108,7 +108,7 @@ public class TransactionApiController {
         java.util.List<String> errors = new java.util.ArrayList<>();
         for (CreateTransactionRequest item : request.items()) {
             try {
-                transactionApiService.createTransaction(usuario.getId(), item);
+                transactionApiService.createImportedTransaction(usuario.getId(), item);
                 created++;
             } catch (RuntimeException ex) {
                 errors.add(item.concept() + ": " + ex.getMessage());
