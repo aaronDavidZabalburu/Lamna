@@ -575,7 +575,11 @@ export function TransactionsPage() {
       {/* Bottom Sheet de edición / eliminación */}
       <TransactionEditSheet transaction={editingTx} onClose={() => setEditingTx(null)} />
       <RecurringSheet open={recurringOpen} onOpenChange={setRecurringOpen} />
-      <ImportSheet open={importOpen} onOpenChange={setImportOpen} />
+      <ImportSheet
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        initialAccountId={selectedAccountId || undefined}
+      />
     </>
   );
 }
