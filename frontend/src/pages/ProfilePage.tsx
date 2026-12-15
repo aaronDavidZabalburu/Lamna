@@ -127,37 +127,38 @@ export function ProfilePage() {
   return (
     <>
       <Pagina>
-        <CabeceraPagina
-          titulo="Perfil"
-          subtitulo="Salud financiera, categorías y preferencias personales"
-        />
-        <HojaPagina>
-        {/* Tarjeta de identidad Google */}
-        <div className="flex items-center gap-4 rounded-[24px] bg-surface-container p-5 shadow-card ring-1 ring-white/40 dark:ring-white/5 sm:p-6">
-          {user?.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt={user.name}
-              referrerPolicy="no-referrer"
-              className="h-15 w-15 shrink-0 rounded-full object-cover"
-            />
-          ) : (
-            <span className="flex h-15 w-15 shrink-0 items-center justify-center rounded-full bg-primary-container text-xl font-bold text-on-primary-container">
-              {user?.name?.charAt(0).toUpperCase() ?? 'L'}
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-bold tracking-tight">
-              {user?.name ?? 'Usuario Lamna'}
-            </p>
-            <p className="truncate text-sm text-text-muted">{user?.email}</p>
-            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-surface-container-high px-2.5 py-0.5 text-[11px] font-semibold text-text-muted">
-              <Icon name="verified_user" size={13} className="text-primary" />
+        <CabeceraPagina titulo="Perfil">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-6 flex flex-col items-center gap-3 text-center"
+          >
+            {user?.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={user.name}
+                referrerPolicy="no-referrer"
+                className="h-28 w-28 rounded-full object-cover shadow-card-elevated ring-4 ring-accent/70"
+              />
+            ) : (
+              <span className="flex h-28 w-28 items-center justify-center rounded-full bg-white/15 text-4xl font-extrabold text-white ring-4 ring-accent/70 backdrop-blur-sm">
+                {user?.name?.charAt(0).toUpperCase() ?? 'L'}
+              </span>
+            )}
+            <div>
+              <p className="text-3xl font-extrabold tracking-tight text-white">
+                {user?.name ?? 'Usuario Lamna'}
+              </p>
+              <p className="mt-1 text-sm font-medium text-white/70">{user?.email}</p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/14 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
+              <Icon name="verified_user" size={15} className="text-accent" />
               Sesión verificada con Google
             </span>
-          </div>
-        </div>
-
+          </motion.div>
+        </CabeceraPagina>
+        <HojaPagina>
         {/* Tarjeta de Salud Financiera del mes con anillo SVG minimalista */}
         <div className="flex flex-col gap-4 rounded-[24px] bg-surface-container p-5 shadow-card ring-1 ring-white/40 dark:ring-white/5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
@@ -175,8 +176,8 @@ export function ProfilePage() {
           ) : (
             <div className="flex items-center gap-5">
               {/* Anillo SVG */}
-              <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
-                <svg viewBox="0 0 92 92" className="h-24 w-24 -rotate-90" aria-hidden="true">
+              <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
+                <svg viewBox="0 0 92 92" className="h-28 w-28 -rotate-90" aria-hidden="true">
                   <circle
                     cx="46"
                     cy="46"
@@ -198,7 +199,7 @@ export function ProfilePage() {
                     className="transition-all duration-500"
                   />
                 </svg>
-                <span className="absolute text-base font-bold tabular-nums text-text-primary">
+                <span className="absolute text-xl font-extrabold tabular-nums text-text-primary">
                   {hideBalances ? '••%' : savingsRate === null ? '—' : `${savingsRate.toFixed(0)}%`}
                 </span>
               </div>
@@ -206,19 +207,19 @@ export function ProfilePage() {
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <p className="text-xs leading-relaxed text-text-muted">{health.description}</p>
                 {analytics && (
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
-                    <span>
-                      Ingresos:{' '}
-                      <strong className="font-semibold text-primary">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-[16px] bg-surface-container-high px-3.5 py-2.5">
+                      <p className="text-[11px] font-medium text-text-muted">Ingresos</p>
+                      <p className="mt-0.5 text-sm font-bold tabular-nums text-primary">
                         {formatCurrency(analytics.totalIncome, hideBalances)}
-                      </strong>
-                    </span>
-                    <span>
-                      Gastos:{' '}
-                      <strong className="font-semibold text-danger">
+                      </p>
+                    </div>
+                    <div className="rounded-[16px] bg-surface-container-high px-3.5 py-2.5">
+                      <p className="text-[11px] font-medium text-text-muted">Gastos</p>
+                      <p className="mt-0.5 text-sm font-bold tabular-nums text-danger">
                         {formatCurrency(analytics.totalExpenses, hideBalances)}
-                      </strong>
-                    </span>
+                      </p>
+                    </div>
                   </div>
                 )}
               </div>
@@ -241,7 +242,7 @@ export function ProfilePage() {
             className="flex items-center justify-between gap-3 rounded-[20px] bg-surface-container-high px-4 py-3.5 transition-colors hover:bg-surface-container-highest"
           >
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-container text-on-accent-container">
                 <Icon name="account_balance" filled size={20} />
               </span>
               <div>
@@ -261,7 +262,7 @@ export function ProfilePage() {
             className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[20px] bg-surface-container-high px-4 py-3.5 text-left transition-colors hover:bg-surface-container-highest"
           >
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-container text-on-accent-container">
                 <Icon name="category" filled size={20} />
               </span>
               <div>
@@ -307,7 +308,7 @@ export function ProfilePage() {
           {/* Switch Ocultar saldos */}
           <div className="flex items-center justify-between gap-4 rounded-[20px] bg-surface-container-high px-4 py-3.5">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-container text-primary">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-container text-on-accent-container">
                 <Icon name={hideBalances ? 'visibility_off' : 'visibility'} filled={hideBalances} size={20} />
               </span>
               <div>
