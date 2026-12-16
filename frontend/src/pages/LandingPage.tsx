@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import Lenis from 'lenis';
-import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { motion, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react';
 import { SplashScreen } from '@/components/auth/SplashScreen';
 import { BankLogo } from '@/components/bank/BankLogo';
 import { Icon } from '@/components/ui/Icon';
@@ -44,6 +44,24 @@ const SHOWCASE_BANKS = [
   { code: 'MYINVESTOR', name: 'MyInvestor' },
 ];
 
+function PalabraScroll({
+  children,
+  progreso,
+  rango,
+}: {
+  children: string;
+  progreso: MotionValue<number>;
+  rango: [number, number];
+}) {
+  const opacity = useTransform(progreso, rango, [0.14, 1]);
+  const y = useTransform(progreso, rango, [14, 0]);
+  return (
+    <motion.span style={{ opacity, y }} className="inline-block">
+      {children}&nbsp;
+    </motion.span>
+  );
+}
+
 export function LandingPage() {
   const { isAuthenticated, isLoading } = useAuth();
   const { resolvedTheme, setMode } = useTheme();
@@ -69,6 +87,18 @@ export function LandingPage() {
   const phoneScale = useTransform(heroScroll, [0, 0.6, 1], prefersReducedMotion ? [1, 1, 1] : [1, 1.03, 0.98]);
   const heroCopyY = useTransform(heroScroll, [0, 1], prefersReducedMotion ? [0, 0] : [0, 32]);
   const storyAccentY = useTransform(storyScroll, [0, 1], prefersReducedMotion ? [0, 0] : [24, -24]);
+  const phoneRotate = useTransform(heroScroll, [0, 1], prefersReducedMotion ? [0, 0] : [0, -4]);
+  const glowY = useTransform(heroScroll, [0, 1], prefersReducedMotion ? [0, 0] : [0, 120]);
+  const chipY = useTransform(heroScroll, [0, 1], prefersReducedMotion ? [0, 0] : [0, -90]);
+  const chipY2 = useTransform(heroScroll, [0, 1], prefersReducedMotion ? [0, 0] : [0, -40]);
+
+  const fraseRef = useRef<HTMLElement | null>(null);
+  const { scrollYProgress: fraseScroll } = useScroll({
+    target: fraseRef,
+    offset: ['start 0.85', 'end 0.45'],
+  });
+  const { scrollYProgress: paginaScroll } = useScroll();
+  const progresoPagina = useSpring(paginaScroll, { stiffness: 90, damping: 24, mass: 0.4 });
 
   // Lenis activo únicamente dentro de LandingPage y desactivado con reduced-motion
   useEffect(() => {
@@ -109,6 +139,11 @@ export function LandingPage() {
 
   return (
     <div className="min-h-dvh w-full overflow-x-hidden bg-surface text-text-primary">
+      <motion.div
+        aria-hidden="true"
+        style={{ scaleX: progresoPagina }}
+        className="fixed inset-x-0 top-0 z-50 h-1 origin-left bg-accent"
+      />
       {/* Navbar fija translúcida tonal */}
       <header className="fixed inset-x-0 top-0 z-40 pt-safe bg-surface/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -161,7 +196,7 @@ export function LandingPage() {
               <span>Finanzas personales y de pareja con Gemini</span>
             </div>
 
-            <h1 className="text-4xl font-bold tracking-tight leading-[1.08] sm:text-5xl lg:text-[3.5rem]">
+            <h1 className="text-5xl font-bold tracking-tight leading-[1.04] sm:text-6xl lg:text-7xl">
               Tus finanzas, con el instinto de un tiburón.
             </h1>
 
@@ -207,9 +242,30 @@ export function LandingPage() {
           </motion.div>
 
           {/* Mockup interactivo de teléfono flotante con parallax */}
-          <div className="flex justify-center lg:col-span-6 lg:justify-end">
+          <div className="relative flex justify-center lg:col-span-6 lg:justify-end">
             <motion.div
-              style={{ y: phoneY, scale: phoneScale }}
+              aria-hidden="true"
+              style={{ y: glowY }}
+              className="pointer-events-none absolute left-1/2 top-1/3 h-72 w-72 -translate-x-1/2 rounded-full bg-accent/25 blur-3xl"
+            />
+            <motion.div
+              aria-hidden="true"
+              style={{ y: chipY }}
+              className="absolute -left-2 top-10 z-10 hidden items-center gap-2 rounded-full bg-surface-container px-4 py-2 text-xs font-bold shadow-card-elevated sm:inline-flex lg:left-6"
+            >
+              <Icon name="document_scanner" filled size={16} className="text-primary" />
+              Ticket escaneado · 48,90 €
+            </motion.div>
+            <motion.div
+              aria-hidden="true"
+              style={{ y: chipY2 }}
+              className="absolute -right-2 bottom-16 z-10 hidden items-center gap-2 rounded-full bg-surface-container px-4 py-2 text-xs font-bold shadow-card-elevated sm:inline-flex"
+            >
+              <Icon name="savings" filled size={16} className="text-primary" />
+              Meta al 82%
+            </motion.div>
+            <motion.div
+              style={{ y: phoneY, scale: phoneScale, rotate: phoneRotate }}
               initial={prefersReducedMotion ? false : { opacity: 0, y: 28 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
@@ -308,6 +364,39 @@ export function LandingPage() {
           </div>
         </section>
 
+        {/* Frase protagonista que se ilumina palabra a palabra */}
+        <section ref={fraseRef} className="mx-auto max-w-4xl px-4 py-24 text-center sm:px-6 lg:py-36">
+          <p className="text-4xl font-bold leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl">
+            {'Cada euro que entra. Cada euro que sale. Todo claro, sin hojas de cálculo.'
+              .split(' ')
+              .map((palabra, i, arr) => (
+                <PalabraScroll
+                  key={i}
+                  progreso={fraseScroll}
+                  rango={[i / arr.length, (i + 1) / arr.length]}
+                >
+                  {palabra}
+                </PalabraScroll>
+              ))}
+          </p>
+        </section>
+
+        {/* Marquesina de bancos */}
+        <div aria-hidden="true" className="relative overflow-hidden py-4 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+          <motion.div
+            animate={prefersReducedMotion ? undefined : { x: ['0%', '-50%'] }}
+            transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
+            className="flex w-max items-center gap-10 pr-10"
+          >
+            {[...SHOWCASE_BANKS, ...SHOWCASE_BANKS].map((bank, i) => (
+              <span key={`${bank.code}-${i}`} className="inline-flex items-center gap-2.5 opacity-70">
+                <BankLogo bankCode={bank.code} bankName={bank.name} size="sm" />
+                <span className="text-sm font-semibold">{bank.name}</span>
+              </span>
+            ))}
+          </motion.div>
+        </div>
+
         {/* Storytelling en scroll (3 bloques progresivos) */}
         <section
           id="caracteristicas"
@@ -335,7 +424,7 @@ export function LandingPage() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="grid grid-cols-1 items-center gap-8 rounded-[24px] bg-surface-container p-6 sm:p-8 lg:grid-cols-12 lg:p-10"
+            className="sticky top-24 grid grid-cols-1 items-center gap-8 rounded-[28px] bg-surface-container p-6 shadow-card-elevated sm:p-8 lg:grid-cols-12 lg:p-10"
           >
             <div className="flex flex-col gap-4 lg:col-span-5">
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-container text-on-primary-container">
@@ -383,7 +472,7 @@ export function LandingPage() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="grid grid-cols-1 items-center gap-8 rounded-[24px] bg-surface-container p-6 sm:p-8 lg:grid-cols-12 lg:p-10"
+            className="sticky top-24 grid grid-cols-1 items-center gap-8 rounded-[28px] bg-surface-container p-6 shadow-card-elevated sm:p-8 lg:grid-cols-12 lg:p-10"
           >
             <div className="order-2 flex flex-col gap-3 rounded-[20px] bg-surface-container-high p-5 lg:order-1 lg:col-span-7">
               <div className="self-end rounded-[20px] rounded-br-md bg-primary px-4 py-3 text-sm text-on-primary">
@@ -433,7 +522,7 @@ export function LandingPage() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="grid grid-cols-1 items-center gap-8 rounded-[24px] bg-surface-container p-6 sm:p-8 lg:grid-cols-12 lg:p-10"
+            className="sticky top-24 grid grid-cols-1 items-center gap-8 rounded-[28px] bg-surface-container p-6 shadow-card-elevated sm:p-8 lg:grid-cols-12 lg:p-10"
           >
             <div className="flex flex-col gap-4 lg:col-span-5">
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-container text-on-primary-container">
@@ -486,7 +575,7 @@ export function LandingPage() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 0.5 }}
-            className="flex flex-col items-center gap-6 rounded-[24px] bg-primary-container px-6 py-12 text-center text-on-primary-container sm:px-10 sm:py-16"
+            className="hero-card relative flex flex-col items-center gap-6 overflow-hidden rounded-[32px] px-6 py-14 text-center text-white shadow-hero sm:px-10 sm:py-20"
           >
             <img
               src="/icons/logo-movil.svg?v=4"
@@ -495,7 +584,7 @@ export function LandingPage() {
               height={64}
               className="h-16 w-16 rounded-[18px]"
             />
-            <h2 className="max-w-xl text-3xl font-bold tracking-tight sm:text-4xl">
+            <h2 className="max-w-xl text-4xl font-bold tracking-tight sm:text-5xl">
               Toma el control de tus finanzas hoy mismo.
             </h2>
             <p className="max-w-lg text-sm opacity-90 sm:text-base">

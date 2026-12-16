@@ -205,7 +205,7 @@ export function AnalyticsPage() {
         <div
           role="tablist"
           aria-label="Período de análisis"
-          className="inline-flex items-center gap-1 rounded-full bg-white/14 p-1 backdrop-blur-md"
+          className="inline-flex items-center gap-1 rounded-full bg-surface-container p-1"
         >
           {PERIODS.map((p) => {
             const active = period === p.value;
@@ -221,8 +221,8 @@ export function AnalyticsPage() {
                 }}
                 className={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-white text-[#241047]'
-                    : 'text-white/70 hover:text-white'
+                    ? 'bg-primary text-on-primary'
+                    : 'text-text-muted hover:text-text-primary'
                 }`}
               >
                 {p.label}
