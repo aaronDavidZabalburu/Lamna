@@ -218,7 +218,7 @@ export function AccountsPage() {
           subtitulo={
             <>
               {accounts.length} {accounts.length === 1 ? 'cuenta activa' : 'cuentas activas'} · Total:{' '}
-              <strong className="font-semibold tabular-nums text-white">
+              <strong className="font-semibold tabular-nums text-text-primary">
                 {formatCurrency(totalBalance, hideBalances)}
               </strong>
             </>
